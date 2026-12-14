@@ -893,6 +893,7 @@
     .status {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 6px;
       margin-top: 2px;
       color: var(--muted);
@@ -2649,6 +2650,38 @@
       justify-content: flex-end;
       gap: 7px;
       margin-top: 18px;
+    }
+
+    .archive-source {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-top: 18px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 9px;
+    }
+
+    .archive-source strong {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--text);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .archive-summary-field {
+      margin-top: 14px;
+    }
+
+    .archive-summary-field textarea {
+      min-height: 280px;
+      font-family: var(--font-mono);
+      line-height: 1.55;
     }
 
     .settings-dirty {
@@ -4938,6 +4971,33 @@
         <button class="button" id="resetSettings">恢复默认</button>
         <button class="button" id="testSettings">测试 Codex</button>
         <button class="button primary" id="saveSettings">保存设置</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="archiveDialog">
+    <div class="dialog-body">
+      <div class="dialog-head">
+        <div>
+          <h2>在新对话继续讨论</h2>
+          <p>原始会话会完整保留；确认后创建一个携带归档摘要的续接会话。</p>
+        </div>
+        <button class="icon-button" id="closeArchiveDialog" aria-label="关闭">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="archive-source">
+        <span>归档来源</span>
+        <strong id="archiveSourceTitle">当前会话</strong>
+      </div>
+      <label class="field full archive-summary-field">
+        <span>会话归档摘要</span>
+        <textarea id="archiveSummaryInput" aria-describedby="archiveSummaryHint"></textarea>
+        <small class="security-note" id="archiveSummaryHint">可直接编辑；原始对话不会被删除或改写。</small>
+      </label>
+      <div class="dialog-actions">
+        <button class="button" id="cancelArchive">取消</button>
+        <button class="button primary" id="confirmArchive">归档并打开新对话</button>
       </div>
     </div>
   </dialog>
