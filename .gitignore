@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+settings.local.json
+secrets.json
+credentials.json
+*.key
+*.pem
+
