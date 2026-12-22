@@ -7,20 +7,17 @@ MI灵枢是运行在本地浏览器中的 AI 工作台，集成对话、知识�
 直接用 Chrome、Edge 或其他 Chromium 浏览器打开：
 
 ```text
-index.html
+file:///home/mi/develop/code/ai-chat-tool/lingshu/index.html
 ```
 
-需要完整调用 Codex、ADB 或本机工具时，可使用配套的本地桥接服务。桥接服务只应监听本机地址，并为接口设置访问令牌。
+直接打开唯一入口 `/home/mi/develop/code/ai-chat-tool/lingshu/index.html` 只能使用不需要本地令牌的功能。完整调用 Codex、ADB 或本机工具时，请通过 `http://127.0.0.1:8765/` 使用配套桥接服务。桥接服务只应监听本机地址，并为接口设置访问令牌。
 
 ## 项目结构
 
 | 文件 | 用途 |
 | --- | --- |
 | `index.html` | MI灵枢主页面 |
-| `knowledge-page.html` | 知识库页面 |
-| `knowledge-d3.js` | 知识图谱依赖 |
-| `knowledge-words.js` | 知识词卡数据 |
-| `media_bridge.py` | 本地媒体分析服务 |
+| `knowledge-page.html` | 知识库页面（含图谱库与词卡数据，单文件） |
 | `generate-skills-data.mjs` | 技能数据生成脚本 |
 
 ## 安全说明
@@ -28,4 +25,3 @@ index.html
 - 不要提交 API Key、访问令牌、私钥或设备凭据。
 - 不要公开包含个人文件路径、设备序列号、调试日志或会话数据的配置。
 - 生产部署时限制桥接服务的监听地址和访问权限。
-
