@@ -4615,15 +4615,6 @@
       filter: brightness(.97);
     }
 
-    .skill-empty {
-      display: grid;
-      min-height: 320px;
-      place-items: center;
-      border: 1px dashed var(--line);
-      border-radius: 14px;
-      color: var(--muted);
-    }
-
     @media (max-width: 980px) {
       .skill-hero {
         align-items: stretch;
@@ -4903,8 +4894,7 @@
       box-shadow: 0 4px 14px rgba(20, 20, 20, .045);
     }
 
-    .jira-empty,
-    .skill-empty {
+    .jira-empty {
       border-radius: var(--radius-lg);
     }
 
@@ -6194,7 +6184,6 @@
               <span id="skillResultCount">0 项</span>
             </div>
             <div class="skill-accordion" id="skillGrid" role="list"></div>
-            <div class="skill-empty" id="skillEmpty" hidden>没有匹配的技能</div>
           </main>
         </div>
       </div>
@@ -26488,7 +26477,6 @@ canvas{width:100%;display:block}
       $("#skillResultCount").textContent = `${skills.length} 项`;
       $("#skillGrid").innerHTML = skills.map(skillAccordionMarkup).join("");
       $("#skillGrid").hidden = skills.length === 0;
-      $("#skillEmpty").hidden = skills.length !== 0;
     }
 
     function toggleSkillDetail(skillId) {
