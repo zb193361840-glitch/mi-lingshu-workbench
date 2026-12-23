@@ -2137,9 +2137,9 @@
 
     .jira-stats {
       display: grid;
-      grid-template-columns: repeat(4, minmax(82px, 1fr));
+      grid-template-columns: repeat(5, minmax(72px, 1fr));
       gap: 8px;
-      min-width: 390px;
+      min-width: 450px;
     }
 
     .jira-stat {
@@ -2162,6 +2162,10 @@
 
     .jira-stat.severe strong {
       color: #e5484d;
+    }
+
+    .jira-stat.tracked strong {
+      color: var(--accent);
     }
 
     .jira-stat.important strong {
@@ -2323,8 +2327,8 @@
     .jira-grid,
     .jira-priority-cards {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
-      gap: 12px;
+      grid-template-columns: 1fr;
+      gap: 8px;
     }
 
     .jira-priority-row {
@@ -2375,21 +2379,18 @@
 
     .jira-card {
       --jira-priority: var(--muted);
-      display: flex;
-      min-height: 158px;
-      flex-direction: column;
+      position: relative;
       overflow: hidden;
       border: 1px solid var(--line);
       border-left: 4px solid var(--jira-priority);
-      border-radius: 13px;
+      border-radius: var(--radius-lg);
       background: var(--surface);
       color: var(--text);
-      box-shadow: 0 2px 8px rgba(20, 20, 20, .035);
+      transition: border-color 160ms ease, box-shadow 160ms ease;
     }
 
     .jira-card:hover {
-      border-color: var(--jira-priority);
-      transform: translateY(-1px);
+      border-color: color-mix(in srgb, var(--jira-priority) 34%, var(--line));
     }
 
     .jira-card.priority-severe {
@@ -2400,64 +2401,240 @@
       --jira-priority: #d97706;
     }
 
-    .jira-card-top,
-    .jira-card-foot {
-      display: flex;
+    .jira-card.open {
+      border-color: color-mix(in srgb, var(--jira-priority) 48%, var(--line));
+      box-shadow: 0 8px 24px rgba(20, 20, 20, .055);
+    }
+
+    .jira-card-summary {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 11px 6px;
+      gap: 18px;
+      width: 100%;
+      min-height: 76px;
+      padding: 13px 14px 13px 17px;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
     }
 
-    .jira-key {
-      color: var(--accent);
-      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
-      font-size: 11px;
-      font-weight: 800;
+    .jira-card-summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -3px;
     }
 
-    .jira-priority {
-      padding: 3px 8px;
-      border: 1px solid color-mix(in srgb, var(--jira-priority) 38%, var(--line));
-      border-radius: 999px;
-      background: color-mix(in srgb, var(--jira-priority) 12%, transparent);
-      color: var(--jira-priority);
-      font-size: 9px;
-      font-weight: 800;
+    .jira-card-main {
+      display: grid;
+      grid-template-columns: 1fr;
+      align-items: center;
+      gap: 18px;
+      min-width: 0;
     }
 
     .jira-card-name {
-      display: -webkit-box;
-      flex: 1;
-      padding: 2px 11px 10px;
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .jira-card-name strong {
       overflow: hidden;
-      font-size: 12px;
-      font-weight: 650;
-      line-height: 1.5;
+      color: var(--text);
+      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 14px;
+      line-height: 1.45;
+      white-space: normal;
+      display: -webkit-box;
       -webkit-box-orient: vertical;
-      -webkit-line-clamp: 3;
+      -webkit-line-clamp: 2;
     }
 
-    .jira-card-foot {
-      margin-top: auto;
-      padding-top: 7px;
-      border-top: 1px solid var(--line);
+    .jira-card-name span {
       color: var(--muted);
-      font-size: 9px;
+      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 10px;
     }
 
-    .jira-status {
-      display: inline-flex;
+    .jira-card-side {
+      display: flex;
+      flex: none;
       align-items: center;
-      gap: 5px;
+      gap: 10px;
     }
 
-    .jira-status::before {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--jira-priority);
-      content: "";
+    .jira-status-tag {
+      padding: 3px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      font-size: 9px;
+      font-weight: 800;
+    }
+
+    .jira-status-tag.resolved {
+      border-color: color-mix(in srgb, #16a34a 38%, var(--line));
+      background: color-mix(in srgb, #16a34a 12%, transparent);
+      color: #16a34a;
+    }
+
+    .jira-status-tag.unresolved {
+      border-color: color-mix(in srgb, #d97706 38%, var(--line));
+      background: color-mix(in srgb, #d97706 12%, transparent);
+      color: #d97706;
+    }
+
+    .jira-card-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 52px;
+      min-height: 34px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .jira-card-summary:hover .jira-card-toggle,
+    .jira-card.open .jira-card-toggle {
+      color: var(--text);
+    }
+
+    .jira-card-toggle svg {
+      transition: transform 160ms ease;
+    }
+
+    .jira-card.open .jira-card-toggle svg {
+      transform: rotate(90deg);
+    }
+
+    .jira-card-detail {
+      display: grid;
+      grid-template-rows: 0fr;
+      border-top: 1px solid transparent;
+      transition: grid-template-rows 180ms ease, border-color 180ms ease;
+    }
+
+    .jira-card.open .jira-card-detail {
+      grid-template-rows: 1fr;
+      border-top-color: var(--line);
+    }
+
+    .jira-card-detail-inner {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .jira-card-detail-content {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0;
+      padding: 17px;
+    }
+
+    .jira-detail-section {
+      display: grid;
+      gap: 6px;
+      padding: 14px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .jira-detail-section:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .jira-detail-section strong {
+      color: var(--text);
+      font-size: 11px;
+    }
+
+    .jira-detail-section input,
+    .jira-detail-section textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      outline: 0;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 11px;
+      line-height: 1.55;
+    }
+
+    .jira-detail-section input {
+      min-height: 34px;
+      padding: 0 9px;
+    }
+
+    .jira-detail-section textarea {
+      min-height: 72px;
+      padding: 8px 9px;
+      resize: vertical;
+    }
+
+    .jira-detail-section input:focus,
+    .jira-detail-section textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .jira-detail-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .jira-detail-link {
+      overflow-wrap: anywhere;
+      color: var(--accent);
+      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 10px;
+      line-height: 1.6;
+    }
+
+    .jira-detail-actions {
+      justify-content: flex-end;
+      padding-top: 14px;
+    }
+
+    .jira-detail-button {
+      min-height: 32px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .jira-detail-button:hover {
+      border-color: var(--accent);
+    }
+
+    .jira-detail-button.active {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+      color: var(--accent);
+    }
+
+    @media (max-width: 980px) {
+      .jira-card-main {
+        grid-template-columns: 1fr;
+        gap: 7px;
+      }
+
+    }
+
+    @media (max-width: 720px) {
+      .jira-card-summary {
+        gap: 10px;
+        padding: 12px;
+      }
+
+      .jira-card-detail-content {
+        padding: 14px;
+      }
     }
 
     .jira-empty {
@@ -4875,8 +5052,8 @@
 
     .jira-grid,
     .jira-priority-cards {
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-      gap: 10px;
+      grid-template-columns: 1fr;
+      gap: 8px;
     }
 
     .skill-grid {
@@ -4951,7 +5128,10 @@
       }
 
       .jira-grid,
-      .jira-priority-cards,
+      .jira-priority-cards {
+        grid-template-columns: 1fr;
+      }
+
       .skill-grid {
         grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
       }
@@ -5909,16 +6089,17 @@
       </section>
     </main>
     <section class="device-workspace jira-workspace" id="jiraWorkspace" hidden aria-label="我的 Jira 看板">
-      <section class="jira-board" id="jiraBoard" aria-label="我的 Jira 看板">
+      <section class="jira-board" aria-label="我的 Jira 看板">
         <header class="jira-hero">
           <div>
             <div class="jira-kicker">我的工作 · Jira</div>
             <h2>我的 Jira <em>看板</em></h2>
-            <p>进行中和已完成按状态归类，已解决自动归入已完成；严重、重要、其他分别独立换行，不混排。</p>
+            <p>跟踪中、待分析、已解决互斥；当前未完成的 Jira 全部归入跟踪中，跟踪状态只通过“跟踪”按钮手动切换。</p>
           </div>
           <div class="jira-stats" aria-label="Jira 统计">
-            <div class="jira-stat"><strong id="jiraStatActive">0</strong><span>进行中</span></div>
-            <div class="jira-stat"><strong id="jiraStatCompleted">0</strong><span>已完成</span></div>
+            <div class="jira-stat tracked"><strong id="jiraStatTracking">0</strong><span>跟踪中</span></div>
+            <div class="jira-stat"><strong id="jiraStatPending">0</strong><span>待分析</span></div>
+            <div class="jira-stat"><strong id="jiraStatResolved">0</strong><span>已解决</span></div>
             <div class="jira-stat severe"><strong id="jiraStatSevere">0</strong><span>严重</span></div>
             <div class="jira-stat important"><strong id="jiraStatImportant">0</strong><span>重要</span></div>
           </div>
@@ -5943,18 +6124,22 @@
 
         <div class="jira-layout">
           <aside class="jira-groups" id="jiraGroups" aria-label="Jira 分类">
-            <button class="jira-group active" type="button" data-jira-group="all"><span class="jira-group-dot"></span><span>全部</span><span class="jira-group-count" id="jiraCountAll">0</span></button>
-            <button class="jira-group" type="button" data-jira-group="active"><span class="jira-group-dot"></span><span>进行中</span><span class="jira-group-count" id="jiraCountActive">0</span></button>
-            <button class="jira-group" type="button" data-jira-group="completed"><span class="jira-group-dot"></span><span>已完成</span><span class="jira-group-count" id="jiraCountCompleted">0</span></button>
+            <button class="jira-group active" type="button" data-jira-group="tracking"><span class="jira-group-dot"></span><span>跟踪中</span><span class="jira-group-count" id="jiraCountTracking">0</span></button>
+            <button class="jira-group" type="button" data-jira-group="pending"><span class="jira-group-dot"></span><span>待分析</span><span class="jira-group-count" id="jiraCountPending">0</span></button>
+            <button class="jira-group" type="button" data-jira-group="resolved"><span class="jira-group-dot"></span><span>已解决</span><span class="jira-group-count" id="jiraCountResolved">0</span></button>
           </aside>
-          <main class="jira-results">
-            <section class="jira-section" id="jiraActiveSection" data-jira-section="active">
-              <div class="jira-section-head"><strong>进行中</strong><span id="jiraActiveShown">0 张卡</span></div>
-              <div class="jira-grid" id="jiraActiveGrid"></div>
+          <main class="jira-results" id="jiraResults">
+            <section class="jira-section" id="jiraTrackingSection" data-jira-section="tracking">
+              <div class="jira-section-head"><strong>跟踪中</strong><span id="jiraTrackingShown">0 张卡</span></div>
+              <div class="jira-grid" id="jiraTrackingGrid"></div>
             </section>
-            <section class="jira-section" id="jiraCompletedSection" data-jira-section="completed">
-              <div class="jira-section-head"><strong>已完成</strong><span id="jiraCompletedShown">0 张卡</span></div>
-              <div class="jira-grid" id="jiraCompletedGrid"></div>
+            <section class="jira-section" id="jiraPendingSection" data-jira-section="pending">
+              <div class="jira-section-head"><strong>待分析</strong><span id="jiraPendingShown">0 张卡</span></div>
+              <div class="jira-grid" id="jiraPendingGrid"></div>
+            </section>
+            <section class="jira-section" id="jiraResolvedSection" data-jira-section="resolved">
+              <div class="jira-section-head"><strong>已解决</strong><span id="jiraResolvedShown">0 张卡</span></div>
+              <div class="jira-grid" id="jiraResolvedGrid"></div>
             </section>
             <div class="jira-empty" id="jiraEmpty" hidden>没有符合当前筛选条件的 Jira。</div>
           </main>
@@ -18323,9 +18508,12 @@ canvas{width:100%;display:block}
       total: 0,
       query: "",
       priority: "all",
-      group: "all",
+      group: "tracking",
       loading: false,
-      cachedAt: null
+      cachedAt: null,
+      tracking: null,
+      details: null,
+      openJiraKey: null
     };
     const MAX_JIRA_ISSUES = 500;
     const JIRA_TIME_ZONE = "Asia/Shanghai";
@@ -18343,6 +18531,8 @@ canvas{width:100%;display:block}
       chatScrollPositions: "lingshu-single-chat-scroll-positions-v1",
       theme: "lingshu-single-theme-v1",
       jiraCache: "lingshu-single-jira-cache-v1",
+      jiraTracking: "lingshu-single-jira-tracking-v1",
+      jiraDetails: "lingshu-single-jira-details-v1",
       skillsCache: "lingshu-single-skills-cache-v1",
       bridgeDiagnostics: "lingshu-single-bridge-diagnostics-v1",
       codexFullDiskAccessGranted: "lingshu-single-codex-full-disk-access-granted-v1"
@@ -21841,23 +22031,186 @@ canvas{width:100%;display:block}
       { key: "other", label: "其他" }
     ];
 
+    function readJiraTrackingState() {
+      const saved = readJSON(STORE.jiraTracking, null);
+      if (!saved || !Array.isArray(saved.keys) || !saved.issues || typeof saved.issues !== "object") {
+        return { initialized: false, keys: [], issues: {} };
+      }
+      const issues = {};
+      saved.keys.forEach((key) => {
+        const issue = saved.issues[key];
+        if (issue?.key) issues[key] = issue;
+      });
+      return { initialized: Boolean(saved.initialized), keys: Object.keys(issues), issues };
+    }
+
+    function writeJiraTrackingState() {
+      try {
+        writeJSON(STORE.jiraTracking, JIRA_STATE.tracking);
+      } catch (err) {
+        debugWarn("workbench", err);
+      }
+    }
+
+    function readJiraDetailsState() {
+      const saved = readJSON(STORE.jiraDetails, {});
+      return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    }
+
+    function writeJiraDetailsState() {
+      try {
+        writeJSON(STORE.jiraDetails, JIRA_STATE.details);
+      } catch (err) {
+        debugWarn("workbench", err);
+      }
+    }
+
+    function jiraDetailValue(issue, field) {
+      const details = JIRA_STATE.details?.[issue?.key] || {};
+      if (field === "rootCause" && typeof details.rootCause === "string") return details.rootCause;
+      if (field === "solution" && typeof details.solution === "string") return details.solution;
+      return "";
+    }
+
+    function syncJiraTrackingState() {
+      if (!JIRA_STATE.details) JIRA_STATE.details = readJiraDetailsState();
+      if (!JIRA_STATE.tracking) JIRA_STATE.tracking = readJiraTrackingState();
+      const issueMap = new Map(JIRA_STATE.issues.map((issue) => [issue.key, issue]));
+      if (!JIRA_STATE.tracking.initialized) {
+        const activeIssues = JIRA_STATE.issues.filter((issue) => jiraIssueGroup(issue) === "active");
+        JIRA_STATE.tracking = {
+          initialized: true,
+          keys: activeIssues.map((issue) => issue.key),
+          issues: Object.fromEntries(activeIssues.map((issue) => [issue.key, issue]))
+        };
+        writeJiraTrackingState();
+        return;
+      }
+      JIRA_STATE.tracking.keys.forEach((key) => {
+        const latest = issueMap.get(key);
+        if (latest) JIRA_STATE.tracking.issues[key] = latest;
+      });
+      writeJiraTrackingState();
+    }
+
+    function isJiraTracked(key) {
+      return Boolean(JIRA_STATE.tracking?.keys.includes(key));
+    }
+
+    function trackedJiraIssues() {
+      return JIRA_STATE.tracking?.keys
+        .map((key) => JIRA_STATE.tracking.issues[key])
+        .filter(Boolean) || [];
+    }
+
+    function untrackJiraIssue(key) {
+      if (!JIRA_STATE.tracking) return;
+      JIRA_STATE.tracking.keys = JIRA_STATE.tracking.keys.filter((item) => item !== key);
+      delete JIRA_STATE.tracking.issues[key];
+      writeJiraTrackingState();
+      if (JIRA_STATE.openJiraKey === key) JIRA_STATE.openJiraKey = null;
+    }
+
+    function trackJiraIssue(key) {
+      const issue = JIRA_STATE.issues.find((item) => item.key === key);
+      if (!issue || !JIRA_STATE.tracking) return;
+      if (!JIRA_STATE.tracking.keys.includes(key)) JIRA_STATE.tracking.keys.push(key);
+      JIRA_STATE.tracking.issues[key] = issue;
+      writeJiraTrackingState();
+    }
+
+    function toggleJiraTracking(key) {
+      if (isJiraTracked(key)) {
+        untrackJiraIssue(key);
+        return false;
+      }
+      trackJiraIssue(key);
+      return true;
+    }
+
+    function saveJiraDetail(key, detail) {
+      if (!JIRA_STATE.details) JIRA_STATE.details = readJiraDetailsState();
+      JIRA_STATE.details[key] = {
+        rootCause: String(detail.rootCause || ""),
+        solution: String(detail.solution || "")
+      };
+      writeJiraDetailsState();
+    }
+
+    function toggleJiraDetail(key) {
+      JIRA_STATE.openJiraKey = JIRA_STATE.openJiraKey === key ? null : key;
+      $$("[data-jira-key]").forEach((card) => {
+        const open = card.dataset.jiraKey === JIRA_STATE.openJiraKey;
+        card.classList.toggle("open", open);
+        const toggle = card.querySelector("[data-toggle-jira-detail]");
+        toggle?.setAttribute("aria-expanded", String(open));
+        const detail = card.querySelector(".jira-card-detail");
+        detail?.setAttribute("aria-hidden", String(!open));
+        const action = card.querySelector(".jira-card-action");
+        if (action) action.textContent = open ? "收起" : "详情";
+      });
+    }
+
+    function saveJiraDetailFromCard(key, card) {
+      const values = {};
+      card.querySelectorAll("[data-jira-detail-field]").forEach((field) => {
+        values[field.dataset.jiraDetailField] = field.value;
+      });
+      saveJiraDetail(key, values);
+      toast("Jira 详情已保存");
+    }
+
     function jiraCardMarkup(issue) {
       const priorityKey = jiraPriorityKey(issue);
-      const priority = issue?.priority?.name || "未设置";
-      const status = issue?.status?.name || "未知状态";
-      const href = /^https?:\/\//i.test(String(issue?.browse_url || "")) ? issue.browse_url : "#";
+      const key = String(issue?.key || "");
+      const open = JIRA_STATE.openJiraKey === key;
+      const link = /^https?:\/\//i.test(String(issue?.browse_url || "")) ? issue.browse_url : "";
+      const rootCause = jiraDetailValue(issue, "rootCause");
+      const solution = jiraDetailValue(issue, "solution");
+      const tracked = isJiraTracked(key);
+      const resolved = jiraIssueGroup(issue) === "completed";
       return `
-        <a class="jira-card priority-${priorityKey}" href="${escapeHtml(href)}" target="_blank" rel="noreferrer">
-          <div class="jira-card-top">
-            <span class="jira-key">${escapeHtml(issue?.key || "")}</span>
-            <span class="jira-priority">${escapeHtml(priority)}</span>
+        <article class="jira-card priority-${priorityKey} ${open ? "open" : ""}" data-jira-key="${escapeHtml(key)}">
+          <button class="jira-card-summary" type="button" data-toggle-jira-detail="${escapeHtml(key)}" aria-expanded="${String(open)}" aria-controls="jira-detail-${escapeHtml(key)}">
+            <div class="jira-card-main">
+              <div class="jira-card-name">
+                <strong>${escapeHtml(issue?.summary || "未命名 Jira")}</strong>
+                <span>${escapeHtml(key)}</span>
+              </div>
+            </div>
+            <div class="jira-card-side">
+              <span class="jira-status-tag ${resolved ? "resolved" : "unresolved"}">${resolved ? "已解决" : "未解决"}</span>
+              <span class="jira-card-toggle" aria-hidden="true">
+                <span class="jira-card-action">${open ? "收起" : "详情"}</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </div>
+          </button>
+          <div class="jira-card-detail" id="jira-detail-${escapeHtml(key)}" aria-hidden="${String(!open)}">
+            <div class="jira-card-detail-inner">
+              <div class="jira-card-detail-content">
+                <section class="jira-detail-section">
+                  <strong>链接</strong>
+                  ${link
+                    ? `<a class="jira-detail-link" href="${escapeHtml(link)}" target="_blank" rel="noreferrer">${escapeHtml(link)}</a>`
+                    : '<span class="jira-detail-link">未提供链接</span>'}
+                </section>
+                <section class="jira-detail-section">
+                  <strong>根因</strong>
+                  <textarea rows="3" data-jira-detail-field="rootCause" placeholder="填写根因…">${escapeHtml(rootCause)}</textarea>
+                </section>
+                <section class="jira-detail-section">
+                  <strong>解决方案</strong>
+                  <textarea rows="3" data-jira-detail-field="solution" placeholder="填写解决方案…">${escapeHtml(solution)}</textarea>
+                </section>
+                <div class="jira-detail-actions">
+                  <button class="jira-detail-button" type="button" data-save-jira-detail="${escapeHtml(key)}">保存详情</button>
+                  <button class="jira-detail-button ${tracked ? "active" : ""}" type="button" data-toggle-jira-tracking="${escapeHtml(key)}" aria-pressed="${String(tracked)}">跟踪</button>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="jira-card-name">${escapeHtml(issue?.summary || "未命名 Jira")}</div>
-          <div class="jira-card-foot">
-            <span class="jira-status">${escapeHtml(status)}</span>
-            <span>${escapeHtml(issue?.updated || "")}</span>
-          </div>
-        </a>
+        </article>
       `;
     }
 
@@ -21878,9 +22231,9 @@ canvas{width:100%;display:block}
       }).join("");
     }
 
-    function filteredJiraIssues() {
+    function filteredJiraIssues(issues = JIRA_STATE.issues) {
       const query = JIRA_STATE.query.trim().toLowerCase();
-      return JIRA_STATE.issues.filter((issue) => {
+      return issues.filter((issue) => {
         const priorityKey = jiraPriorityKey(issue);
         if (JIRA_STATE.priority !== "all" && priorityKey !== JIRA_STATE.priority) return false;
         if (!query) return true;
@@ -21892,28 +22245,40 @@ canvas{width:100%;display:block}
     function renderJiraBoard() {
       const all = JIRA_STATE.issues;
       const visible = filteredJiraIssues();
-      const active = visible.filter((issue) => jiraIssueGroup(issue) === "active");
-      const completed = visible.filter((issue) => jiraIssueGroup(issue) === "completed");
-      const activeAll = all.filter((issue) => jiraIssueGroup(issue) === "active");
-      const completedAll = all.filter((issue) => jiraIssueGroup(issue) === "completed");
+      const trackedAll = trackedJiraIssues();
+      const tracked = filteredJiraIssues(trackedAll);
+      const trackedKeys = new Set(trackedAll.map((issue) => issue.key));
+      const pending = visible.filter((issue) => jiraIssueGroup(issue) === "active" && !trackedKeys.has(issue.key));
+      const resolved = visible.filter((issue) => jiraIssueGroup(issue) === "completed" && !trackedKeys.has(issue.key));
+      const pendingAll = all.filter((issue) => jiraIssueGroup(issue) === "active" && !trackedKeys.has(issue.key));
+      const resolvedAll = all.filter((issue) => jiraIssueGroup(issue) === "completed" && !trackedKeys.has(issue.key));
       const severeAll = all.filter((issue) => jiraPriorityKey(issue) === "severe");
       const importantAll = all.filter((issue) => jiraPriorityKey(issue) === "important");
 
-      $("#jiraStatActive").textContent = String(activeAll.length);
-      $("#jiraStatCompleted").textContent = String(completedAll.length);
+      $("#jiraStatPending").textContent = String(pendingAll.length);
+      $("#jiraStatResolved").textContent = String(resolvedAll.length);
+      $("#jiraStatTracking").textContent = String(trackedAll.length);
       $("#jiraStatSevere").textContent = String(severeAll.length);
       $("#jiraStatImportant").textContent = String(importantAll.length);
-      $("#jiraCountAll").textContent = String(all.length);
-      $("#jiraCountActive").textContent = String(activeAll.length);
-      $("#jiraCountCompleted").textContent = String(completedAll.length);
+      $("#jiraCountTracking").textContent = String(trackedAll.length);
+      $("#jiraCountPending").textContent = String(pendingAll.length);
+      $("#jiraCountResolved").textContent = String(resolvedAll.length);
 
-      $("#jiraActiveGrid").innerHTML = jiraPriorityRowsMarkup(active);
-      $("#jiraCompletedGrid").innerHTML = jiraPriorityRowsMarkup(completed);
-      $("#jiraActiveShown").textContent = `${active.length} 张卡`;
-      $("#jiraCompletedShown").textContent = `${completed.length} 张卡`;
-      $("#jiraActiveSection").hidden = JIRA_STATE.group === "completed";
-      $("#jiraCompletedSection").hidden = JIRA_STATE.group === "active";
-      $("#jiraEmpty").hidden = visible.length !== 0;
+      $("#jiraTrackingGrid").innerHTML = jiraPriorityRowsMarkup(tracked);
+      $("#jiraPendingGrid").innerHTML = jiraPriorityRowsMarkup(pending);
+      $("#jiraResolvedGrid").innerHTML = jiraPriorityRowsMarkup(resolved);
+      $("#jiraTrackingShown").textContent = `${tracked.length} 张卡`;
+      $("#jiraPendingShown").textContent = `${pending.length} 张卡`;
+      $("#jiraResolvedShown").textContent = `${resolved.length} 张卡`;
+      $("#jiraTrackingSection").hidden = JIRA_STATE.group !== "tracking";
+      $("#jiraPendingSection").hidden = JIRA_STATE.group !== "pending";
+      $("#jiraResolvedSection").hidden = JIRA_STATE.group !== "resolved";
+      const selected = JIRA_STATE.group === "tracking"
+        ? tracked
+        : JIRA_STATE.group === "pending"
+          ? pending
+          : resolved;
+      $("#jiraEmpty").hidden = selected.length !== 0;
     }
 
     function jiraDayStart(now = new Date()) {
@@ -21957,6 +22322,7 @@ canvas{width:100%;display:block}
       JIRA_STATE.issues = cache.issues;
       JIRA_STATE.total = cache.total;
       JIRA_STATE.cachedAt = cache.cachedAt;
+      syncJiraTrackingState();
     }
 
     function writeJiraCache(issues, total, cachedAt) {
@@ -22017,6 +22383,7 @@ canvas{width:100%;display:block}
         JIRA_STATE.total = Number(first.total || JIRA_STATE.issues.length);
         JIRA_STATE.cachedAt = new Date().toISOString();
         writeJiraCache(JIRA_STATE.issues, JIRA_STATE.total, JIRA_STATE.cachedAt);
+        syncJiraTrackingState();
         renderJiraBoard();
       } catch (error) {
         const message = bridgeFailureMessage(error, "Jira 加载");
@@ -27575,6 +27942,25 @@ ${toolSource}
         JIRA_STATE.group = button.dataset.jiraGroup;
         $$("#jiraGroups [data-jira-group]").forEach((item) => item.classList.toggle("active", item === button));
         renderJiraBoard();
+      });
+      $("#jiraResults").addEventListener("click", (event) => {
+        const toggle = event.target.closest("[data-toggle-jira-detail]");
+        if (toggle) {
+          toggleJiraDetail(toggle.dataset.toggleJiraDetail);
+          return;
+        }
+        const saveButton = event.target.closest("[data-save-jira-detail]");
+        if (saveButton) {
+          const card = saveButton.closest("[data-jira-key]");
+          if (card) saveJiraDetailFromCard(saveButton.dataset.saveJiraDetail, card);
+          return;
+        }
+        const trackingButton = event.target.closest("[data-toggle-jira-tracking]");
+        if (trackingButton) {
+          const tracked = toggleJiraTracking(trackingButton.dataset.toggleJiraTracking);
+          renderJiraBoard();
+          toast(tracked ? "已加入跟踪中" : "已移出跟踪中");
+        }
       });
       $("#input").addEventListener("input", (event) => {
         scheduleComposerDraftSave(event.currentTarget.value);
