@@ -11,3 +11,13 @@ credentials.json
 *.key
 *.pem
 
+
+# Runtime artifacts
+chat/
+recordings/
+screenshots/
+traces/
+*.perfetto-trace
+*.mp4
+*.webp
+*.png
