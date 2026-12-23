@@ -11536,6 +11536,49 @@ canvas{width:100%;display:block}
   .tool-menu{width:min(127px,calc(100vw - 24px));padding:10px}
   #serialLogMenu,#adbToolsMenu{right:0;left:auto}
   .adb-tool-menu{width:min(221px,calc(100vw - 24px));padding:10px;max-height:calc(100vh - 70px);overflow-y:auto}
+  .remote-wrap{position:relative}
+  #adbRemoteBtn{min-width:70px}
+  #adbRemoteMenu{width:min(200px,calc(100vw - 24px));padding:12px;right:0;left:auto;max-height:calc(100vh - 70px);overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable}
+  .remote-shell{
+    width:158px;margin:0 auto;padding:12px;border-radius:24px;
+    background:#151719;border:1px solid #34373b;box-shadow:0 18px 42px rgba(0,0,0,.42);
+    color:#f3f5f7;user-select:none;
+  }
+  .remote-top{display:grid;grid-template-columns:62px 62px;gap:8px;justify-content:center;align-items:center;margin-bottom:10px}
+  .remote-key{
+    border:1px solid #3b3e42;background:#24272b;color:#f3f5f7;font-family:inherit;
+    cursor:pointer;transition:transform .12s ease,background .12s ease,border-color .12s ease;
+  }
+  .remote-key:hover{background:#30343a;border-color:#59606a}
+  .remote-key:active{transform:scale(.95)}
+  .remote-key:disabled{opacity:.42;cursor:not-allowed;transform:none}
+  .remote-top .remote-key{width:62px;height:52px;border-radius:20px}
+  .remote-icon{display:block;width:22px;height:22px;margin:auto}
+  .remote-power{color:#ff765f}
+  .remote-dpad{
+    position:relative;width:132px;height:132px;margin:0 auto 10px;border:2px solid #44484e;
+    border-radius:50%;background:linear-gradient(145deg,#24272b,#1c1f22);
+  }
+  .remote-dpad .remote-key{position:absolute;width:42px;height:42px;border:0;background:transparent;border-radius:50%;font-size:15px}
+  .remote-dpad .remote-key:hover{background:#34383e}
+  .remote-up{top:3px;left:43px}
+  .remote-down{bottom:3px;left:43px}
+  .remote-left{top:43px;left:3px}
+  .remote-right{top:43px;right:3px}
+  .remote-center{width:58px!important;height:58px!important;top:35px;left:35px;border:1px solid #555b63!important;background:#30343a!important;font-size:12px;font-weight:700}
+  .remote-controls{
+    display:grid;grid-template-columns:62px 62px;grid-template-rows:52px 52px 52px;
+    gap:8px;justify-content:center;align-items:stretch;
+  }
+  .remote-controls .remote-key{width:62px;border-radius:20px;font-size:18px}
+  .remote-volume{
+    grid-column:2;grid-row:1 / 3;display:grid;grid-template-rows:1fr 1fr;overflow:hidden;
+    border:1px solid #3b3e42;border-radius:26px;background:#24272b;
+  }
+  .remote-volume .remote-key{width:100%;height:100%;border:0;border-radius:0;background:transparent}
+  .remote-volume .remote-key:first-child{border-bottom:1px solid #3b3e42}
+  .remote-settings{font-size:16px!important}
+  .remote-placeholder{font-size:11px!important;letter-spacing:.08em}
   .tool-section + .tool-section{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
   .tool-log-actions{grid-template-columns:1fr}
   .tool-log-actions .ck{min-height:30px}
@@ -11860,6 +11903,38 @@ canvas{width:100%;display:block}
               <label class="ck"><input type="checkbox" id="adbAuto" checked="">自动滚动</label>
               <button class="btn" id="adbClearBtn">清屏</button>
               <button class="btn" id="adbSaveBtn" disabled="">保存</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pickwrap remote-wrap">
+        <button class="btn" id="adbRemoteBtn" aria-expanded="false" title="展开 ADB 遥控器">遥控器 ▾</button>
+        <div class="menu adb-remote-menu" id="adbRemoteMenu" hidden="">
+          <div class="remote-shell" aria-label="ADB 遥控器">
+            <div class="remote-top">
+              <button class="remote-key remote-power" data-remote-action="power" data-keycode="KEYCODE_POWER" title="电源">
+                <svg class="remote-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"/><path d="M7.1 5.4a8 8 0 1 0 9.8 0"/></svg>
+              </button>
+              <button class="remote-key" data-remote-action="voice" data-keycode="KEYCODE_VOICE_ASSIST" title="语音">
+                <svg class="remote-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M9 21h6"/></svg>
+              </button>
+            </div>
+            <div class="remote-dpad" aria-label="方向键">
+              <button class="remote-key remote-up" data-remote-action="up" data-keycode="KEYCODE_DPAD_UP" title="上">▲</button>
+              <button class="remote-key remote-down" data-remote-action="down" data-keycode="KEYCODE_DPAD_DOWN" title="下">▼</button>
+              <button class="remote-key remote-left" data-remote-action="left" data-keycode="KEYCODE_DPAD_LEFT" title="左">◀</button>
+              <button class="remote-key remote-right" data-remote-action="right" data-keycode="KEYCODE_DPAD_RIGHT" title="右">▶</button>
+              <button class="remote-key remote-center" data-remote-action="center" data-keycode="KEYCODE_DPAD_CENTER" title="确定">OK</button>
+            </div>
+            <div class="remote-controls">
+              <button class="remote-key remote-back" data-remote-action="back" data-keycode="KEYCODE_BACK" title="返回">‹</button>
+              <div class="remote-volume" aria-label="音量">
+                <button class="remote-key" data-remote-action="volume-up" data-keycode="KEYCODE_VOLUME_UP" title="音量加">＋</button>
+                <button class="remote-key" data-remote-action="volume-down" data-keycode="KEYCODE_VOLUME_DOWN" title="音量减">－</button>
+              </div>
+              <button class="remote-key remote-home" data-remote-action="home" data-keycode="KEYCODE_HOME" title="主页">⌂</button>
+              <button class="remote-key remote-settings" data-remote-action="settings" data-keycode="KEYCODE_SETTINGS" title="设置">⚙</button>
+              <button class="remote-key remote-placeholder" disabled="" title="功能待定">TV</button>
             </div>
           </div>
         </div>
@@ -12471,7 +12546,8 @@ canvas{width:100%;display:block}
     ['serialLogMenuBtn', 'serialLogMenu'],
     ['baudBtn', 'baudMenu'],
     ['adbBox', 'adbDeviceMenu'],
-    ['adbToolsBtn', 'adbToolsMenu']
+    ['adbToolsBtn', 'adbToolsMenu'],
+    ['adbRemoteBtn', 'adbRemoteMenu']
   ];
 
   function setHeaderMenuOpen(targetMenuId, open) {
@@ -13767,19 +13843,36 @@ canvas{width:100%;display:block}
     }
   }
 
-  async function sendAdbMediaKey(keycode, label) {
+  async function runAdbKeyEvent(keycode, label, category) {
     if (A.taskBusy) { toast('当前有 ADB 任务正在执行，请稍候'); return; }
-    var conn = await ensureAdbConnected({ taskName: '播放控制（' + (label || keycode) + '）', requireBridge: true });
-    if (!conn.ok) return;
     setAdbTaskBusy(true);
     try {
       var command = 'adb shell input keyevent ' + keycode;
       await bridgeLoggedCommand(command, BR.serial || '', false);
+      adbSys((category || '设备控制') + '已发送：' + (label || keycode));
     } catch (e) {
-      adbSys('播放控制失败：' + (e && e.message));
+      adbSys((category || '设备控制') + '失败：' + (e && e.message));
     } finally {
       setAdbTaskBusy(false);
     }
+  }
+
+  async function sendAdbMediaKey(keycode, label) {
+    var conn = await ensureAdbConnected({
+      taskName: '播放控制（' + (label || keycode) + '）',
+      requireBridge: true
+    });
+    if (!conn.ok) return;
+    return runAdbKeyEvent(keycode, label, '播放控制');
+  }
+
+  async function sendAdbRemoteKey(keycode, label) {
+    var conn = await ensureAdbConnected({
+      taskName: '遥控器（' + (label || keycode) + '）',
+      requireBridge: true
+    });
+    if (!conn.ok) return;
+    return runAdbKeyEvent(keycode, label, '遥控器');
   }
 
 
@@ -14086,6 +14179,12 @@ canvas{width:100%;display:block}
 
   $('adbSendBtn').addEventListener('click', adbRun);
   $('adbStopBtn').addEventListener('click', adbStopRun);
+
+  $('adbRemoteMenu').addEventListener('click', function (e) {
+    var button = e.target.closest('[data-keycode]');
+    if (!button || button.disabled) return;
+    sendAdbRemoteKey(button.dataset.keycode, button.title || button.dataset.remoteAction || button.textContent.trim());
+  });
 
   $('adbWifiDefaultBtn').addEventListener('click', function () {
     setHeaderMenuOpen('', false);
@@ -17332,6 +17431,7 @@ canvas{width:100%;display:block}
     screenshot: captureAdbScreenshot,
     play: startAdbPlayback,
     key: sendAdbMediaKey,
+    remoteKey: sendAdbRemoteKey,
     repro: runAdbReproCapture,
     pushMedia: pushAdbHostMedia,
     videoLayer: checkAdbVideoLayer,
@@ -30808,14 +30908,15 @@ ${toolSource}
             toolDocument?.getElementById("adbBox"),
             toolDocument?.getElementById("adbToggleBtn"),
             toolDocument?.getElementById("adbChip"),
-            toolDocument?.getElementById("adbToolsBtn")
+            toolDocument?.getElementById("adbToolsBtn"),
+            toolDocument?.getElementById("adbRemoteBtn")
           ];
           if (controls.some((control) => !control)) throw new Error("ADB 顶栏控件不完整");
           const heights = controls.map((control) => Math.round(control.getBoundingClientRect().height));
           if (heights.some((height) => height !== 34)) {
             throw new Error(`ADB 顶栏控件高度不一致：${heights.join(",")}`);
           }
-          return "刷新设备、设备选择、连接状态、断开和工具均为 34px";
+          return "刷新设备、设备选择、连接状态、断开、工具和遥控器均为 34px";
         } finally {
           api.switchPage(previous, { persist: false, force: true });
         }
@@ -31203,6 +31304,91 @@ ${toolSource}
           else delete input.scrollHeight;
           input.value = originalValue;
           api.updateInput();
+        }
+      });
+
+      test("T51", "ADB 遥控器布局和按键映射完整", async () => {
+        const api = selfTestApi();
+        const previous = api.activePage();
+        try {
+          api.switchPage(api.PageKind.Adb, { persist: false, force: true });
+          const toolDocument = document.getElementById("deviceToolFrame")?.contentWindow?.document;
+          const remoteButton = toolDocument?.getElementById("adbRemoteBtn");
+          const remoteMenu = toolDocument?.getElementById("adbRemoteMenu");
+          const toolsButton = toolDocument?.getElementById("adbToolsBtn");
+          if (!remoteButton || !remoteMenu || !toolsButton) throw new Error("遥控器入口或展开面板缺失");
+          if (remoteButton.closest(".remote-wrap")?.previousElementSibling?.querySelector("#adbToolsBtn") !== toolsButton) {
+            throw new Error("遥控器没有排列在工具右侧");
+          }
+          remoteButton.click();
+          const powerButton = remoteMenu.querySelector('[data-remote-action="power"]');
+          const voiceButton = remoteMenu.querySelector('[data-remote-action="voice"]');
+          const backButton = remoteMenu.querySelector('[data-remote-action="back"]');
+          const volumeButton = remoteMenu.querySelector(".remote-volume");
+          const topRow = remoteMenu.querySelector(".remote-top");
+          const shell = remoteMenu.querySelector(".remote-shell");
+          const powerRect = powerButton?.getBoundingClientRect();
+          const voiceRect = voiceButton?.getBoundingClientRect();
+          const backRect = backButton?.getBoundingClientRect();
+          const volumeRect = volumeButton?.getBoundingClientRect();
+          const topRowRect = topRow?.getBoundingClientRect();
+          const shellRect = shell?.getBoundingClientRect();
+          if (!powerRect || !voiceRect || !backRect || !volumeRect || !topRowRect || !shellRect) {
+            throw new Error("遥控器布局元素缺失");
+          }
+          if (Math.abs(powerRect.left - backRect.left) > 1 ||
+              Math.abs(powerRect.width - backRect.width) > 1) {
+            throw new Error("电源键没有与返回键同宽并对齐");
+          }
+          if (Math.abs(voiceRect.left - volumeRect.left) > 1 ||
+              Math.abs(voiceRect.width - volumeRect.width) > 1) {
+            throw new Error("语音键没有与音量列同宽并对齐");
+          }
+          const topMargin = topRowRect.top - shellRect.top;
+          const leftMargin = topRowRect.left - shellRect.left;
+          const rightMargin = shellRect.right - topRowRect.right;
+          if (Math.abs(topMargin - leftMargin) > 1 || Math.abs(topMargin - rightMargin) > 1) {
+            throw new Error("遥控器左右余量没有与上方余量一致");
+          }
+          if (shellRect.width > 158 || remoteMenu.getBoundingClientRect().width > 200) {
+            throw new Error("遥控器整体宽度没有收窄到目标值");
+          }
+          if (remoteMenu.scrollWidth > remoteMenu.clientWidth) {
+            throw new Error("遥控器面板仍存在横向溢出");
+          }
+          const expected = {
+            power: "KEYCODE_POWER",
+            voice: "KEYCODE_VOICE_ASSIST",
+            up: "KEYCODE_DPAD_UP",
+            down: "KEYCODE_DPAD_DOWN",
+            left: "KEYCODE_DPAD_LEFT",
+            right: "KEYCODE_DPAD_RIGHT",
+            center: "KEYCODE_DPAD_CENTER",
+            back: "KEYCODE_BACK",
+            home: "KEYCODE_HOME",
+            settings: "KEYCODE_SETTINGS",
+            "volume-up": "KEYCODE_VOLUME_UP",
+            "volume-down": "KEYCODE_VOLUME_DOWN"
+          };
+          for (const [action, keycode] of Object.entries(expected)) {
+            const button = remoteMenu.querySelector(`[data-remote-action="${action}"]`);
+            if (!button || button.dataset.keycode !== keycode) {
+              throw new Error(`遥控器按键映射错误：${action}`);
+            }
+          }
+          const settingsButton = remoteMenu.querySelector('[data-remote-action="settings"]');
+          const placeholderButton = remoteMenu.querySelector(".remote-placeholder");
+          if (settingsButton?.dataset.keycode !== "KEYCODE_SETTINGS") {
+            throw new Error("左下角没有映射为设置");
+          }
+          if (!placeholderButton?.disabled || placeholderButton.hasAttribute("data-keycode")) {
+            throw new Error("右下角预留按钮不应绑定动作");
+          }
+          remoteButton.click();
+          if (!remoteMenu.hidden) throw new Error("再次点击遥控器后没有收起");
+          return "遥控器已收窄，顶部按键与下方控制列对齐，12 个按键映射正确";
+        } finally {
+          api.switchPage(previous, { persist: false, force: true });
         }
       });
 
