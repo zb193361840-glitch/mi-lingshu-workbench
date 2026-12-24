@@ -26883,11 +26883,12 @@ canvas{width:100%;display:block}
     }
 
 
-    // 先探一下 knowledge-page.html 在不在。iframe 加载 404 也会触发 load，
-        // 原来只靠 load/error 判断，所以永远把浏览器的 404 页面当成功处理，用户直接看到 "Error response"。
+    // 先探一下 knowledge-page.html 在不在。Bridge 对 GET 提供静态文件，但不支持 HEAD，
+    // 所以这里用 GET 拿到响应头后立即取消响应体，避免为了探测下载完整页面。
     async function probeKnowledgePage() {
-      const response = await fetch("knowledge-page.html", { method: "HEAD", cache: "no-store" });
+      const response = await fetch("knowledge-page.html", { method: "GET", cache: "no-store" });
       if (!response.ok) throw new Error(`knowledge-page.html 返回 HTTP ${response.status}`);
+      await response.body?.cancel();
       return true;
     }
 
