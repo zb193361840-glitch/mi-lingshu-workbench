@@ -6316,7 +6316,9 @@
       <iframe
         id="knowledgeFrame"
         title="知识卡片图鉴"
-        allow="clipboard-read 'self'; clipboard-write 'self'; fullscreen"
+        sandbox="allow-scripts allow-downloads"
+        referrerpolicy="no-referrer"
+        allow="clipboard-write; fullscreen"
       ></iframe>
       <!-- knowledge-page.html 不在同目录时展示这块兜底，而不是原生 404 页 -->
       <div class="knowledge-fallback" id="knowledgeFallback" hidden>
@@ -24587,6 +24589,195 @@ canvas{width:100%;display:block}
       return headers;
     }
 
+    const KNOWLEDGE_STATE_KEY_LIST = ["dex_notes", "dex_last_view", "dex_last_card", "dex_last_deck", "kd_pos_v1"];
+    const KNOWLEDGE_STATE_KEY_SET = new Set(KNOWLEDGE_STATE_KEY_LIST);
+    const KNOWLEDGE_LOCAL_STORAGE_KEY = "lingshu-knowledge-state-v1";
+    const MAX_KNOWLEDGE_STATE_VALUE_BYTES = 2 * 1024 * 1024;
+
+    function normalizeKnowledgeStateValue(key, value) {
+      if (!KNOWLEDGE_STATE_KEY_SET.has(key) || typeof value !== "string") return null;
+      if (new Blob([value]).size > MAX_KNOWLEDGE_STATE_VALUE_BYTES) return null;
+      if (key === "dex_last_card" || key === "dex_last_deck") return value.length <= 1000 ? value : null;
+      if (key === "dex_last_view") return !value || ["dex", "words", "assoc"].includes(value) ? value : null;
+      if (key === "dex_notes") {
+        try {
+          const notes = JSON.parse(value || "{}");
+          if (!notes || typeof notes !== "object" || Array.isArray(notes)) return null;
+          const validEntries = Object.entries(notes).filter(([noteKey, note]) =>
+            noteKey.length <= 1000 && typeof note === "string" && note.length <= 10000
+          );
+          return JSON.stringify(Object.fromEntries(validEntries));
+        } catch (error) {
+          return null;
+        }
+      }
+      if (key === "kd_pos_v1") {
+        try {
+          const position = JSON.parse(value);
+          if (!position || typeof position !== "object" || typeof position.k !== "string" || position.k.length > 200) return null;
+          if (!Array.isArray(position.p) || position.p.length > 2000) return null;
+          const validPositions = position.p.every(point =>
+            Array.isArray(point) && point.length === 2 && point.every(value => Number.isFinite(value) && Math.abs(value) <= 10000000)
+          );
+          return validPositions ? value : null;
+        } catch (error) {
+          return null;
+        }
+      }
+      return value;
+    }
+
+    function normalizeKnowledgeSnapshot(input) {
+      const source = input?.state && typeof input.state === "object" ? input.state : input;
+      const state = {};
+      const updatedAt = {};
+      KNOWLEDGE_STATE_KEY_LIST.forEach(key => {
+        const value = normalizeKnowledgeStateValue(key, source?.[key]);
+        if (value === null) return;
+        state[key] = value;
+        const rawUpdatedAt = input?.updatedAt?.[key];
+        updatedAt[key] = typeof rawUpdatedAt === "number" && Number.isFinite(rawUpdatedAt)
+          ? Math.max(0, rawUpdatedAt)
+          : 0;
+      });
+      const pendingKeys = Array.isArray(input?.pendingKeys)
+        ? input.pendingKeys.filter(key => KNOWLEDGE_STATE_KEY_SET.has(key))
+        : [];
+      return {
+        state,
+        updatedAt,
+        revision: Number.isSafeInteger(input?.revision) && input.revision >= 0 ? input.revision : 0,
+        pendingKeys
+      };
+    }
+
+    function mergeKnowledgeSnapshots(first, second, secondWinsOnTie = true) {
+      const merged = normalizeKnowledgeSnapshot(first);
+      const incoming = normalizeKnowledgeSnapshot(second);
+      KNOWLEDGE_STATE_KEY_LIST.forEach(key => {
+        if (!Object.hasOwn(incoming.state, key)) return;
+        const firstHasValue = Object.hasOwn(merged.state, key);
+        const firstTime = merged.updatedAt[key] || 0;
+        const secondTime = incoming.updatedAt[key] || 0;
+        if (!firstHasValue || secondTime > firstTime || (secondWinsOnTie && secondTime === firstTime)) {
+          merged.state[key] = incoming.state[key];
+          merged.updatedAt[key] = secondTime;
+        }
+      });
+      merged.revision = Math.max(merged.revision, incoming.revision);
+      merged.pendingKeys = [...new Set([...(first?.pendingKeys || []), ...(second?.pendingKeys || [])])]
+        .filter(key => KNOWLEDGE_STATE_KEY_SET.has(key));
+      return merged;
+    }
+
+    function readKnowledgeLocalSnapshot() {
+      let stored = {};
+      try {
+        stored = JSON.parse(localStorage.getItem(KNOWLEDGE_LOCAL_STORAGE_KEY) || "{}") || {};
+      } catch (error) {
+        stored = {};
+      }
+      const snapshot = normalizeKnowledgeSnapshot(stored);
+      KNOWLEDGE_STATE_KEY_LIST.forEach(key => {
+        try {
+          const legacyValue = localStorage.getItem(key);
+          if (legacyValue === null) return;
+          const normalized = normalizeKnowledgeStateValue(key, legacyValue);
+          if (normalized === null) return;
+          if (!Object.hasOwn(snapshot.state, key) || normalized !== snapshot.state[key]) {
+            snapshot.state[key] = normalized;
+            snapshot.updatedAt[key] = snapshot.updatedAt[key] || 0;
+          }
+        } catch (error) {}
+      });
+      return snapshot;
+    }
+
+    function writeKnowledgeLocalSnapshot(snapshot) {
+      const merged = mergeKnowledgeSnapshots(readKnowledgeLocalSnapshot(), snapshot, true);
+      try {
+        localStorage.setItem(KNOWLEDGE_LOCAL_STORAGE_KEY, JSON.stringify(merged));
+        KNOWLEDGE_STATE_KEY_LIST.forEach(key => {
+          if (Object.hasOwn(merged.state, key)) localStorage.setItem(key, merged.state[key]);
+        });
+      } catch (error) {}
+      return merged;
+    }
+
+    function pendingKnowledgeKeys(local, remote) {
+      return KNOWLEDGE_STATE_KEY_LIST.filter(key => {
+        if (!Object.hasOwn(local.state, key)) return false;
+        if (!Object.hasOwn(remote.state, key)) return true;
+        return (local.updatedAt[key] || 0) > (remote.updatedAt[key] || 0);
+      });
+    }
+
+    function knowledgeBridgeAvailable() {
+      return Boolean(BRIDGE_TOKEN) && /^https?:\/\//.test(BRIDGE_BASE) && /^https?:$/.test(location.protocol);
+    }
+
+    window.__lingshuKnowledgeStateApi = {
+      async load() {
+        const local = readKnowledgeLocalSnapshot();
+        if (!knowledgeBridgeAvailable()) return { ...local, source: "local", warning: "" };
+        try {
+          const response = await fetch(`${BRIDGE_BASE}/knowledge/state`, {
+            method: "GET",
+            headers: bridgeHeaders(),
+            cache: "no-store"
+          });
+          const payload = await response.json();
+          if (!response.ok || !payload.ok) throw new Error(payload.error || `知识库状态读取失败（HTTP ${response.status}）`);
+          const remote = normalizeKnowledgeSnapshot(payload);
+          const merged = mergeKnowledgeSnapshots(remote, local, false);
+          const pendingKeys = pendingKnowledgeKeys(local, remote);
+          writeKnowledgeLocalSnapshot(merged);
+          return { ...merged, pendingKeys, source: "bridge", warning: "" };
+        } catch (error) {
+          return {
+            ...local,
+            pendingKeys: KNOWLEDGE_STATE_KEY_LIST.filter(key => Object.hasOwn(local.state, key)),
+            source: "local",
+            warning: error?.message || String(error)
+          };
+        }
+      },
+      async save(input) {
+        const incomingSource = input?.values || input?.state || input;
+        if (!incomingSource || typeof incomingSource !== "object" || Array.isArray(incomingSource)) {
+          throw new Error("知识库状态格式无效");
+        }
+        const incoming = normalizeKnowledgeSnapshot({
+          state: incomingSource,
+          updatedAt: input?.updatedAt
+        });
+        const local = writeKnowledgeLocalSnapshot(incoming);
+        if (!knowledgeBridgeAvailable()) return { ...local, source: "local", warning: "" };
+        try {
+          const response = await fetch(`${BRIDGE_BASE}/knowledge/state`, {
+            method: "POST",
+            headers: bridgeHeaders(),
+            body: JSON.stringify({ state: incoming.state, updatedAt: incoming.updatedAt }),
+            cache: "no-store"
+          });
+          const payload = await response.json();
+          if (!response.ok || !payload.ok) throw new Error(payload.error || `知识库状态保存失败（HTTP ${response.status}）`);
+          const remote = normalizeKnowledgeSnapshot(payload);
+          const merged = mergeKnowledgeSnapshots(remote, local, false);
+          const pendingKeys = pendingKnowledgeKeys(local, remote);
+          writeKnowledgeLocalSnapshot(merged);
+          return { ...merged, pendingKeys, source: "bridge", warning: "" };
+        } catch (error) {
+          return {
+            ...local,
+            pendingKeys: Object.keys(incoming.state),
+            source: "local",
+            warning: error?.message || String(error)
+          };
+        }
+      }
+    };
+
     let bridgeRecoveryScheduled = false;
 
     function scheduleBridgeRecovery() {
@@ -27115,41 +27306,85 @@ canvas{width:100%;display:block}
     }
 
     let knowledgePagePromise = null;
+    const knowledgeFrameSession = globalThis.crypto?.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
+    function knowledgeFrameMessageTarget() {
+      return "*";
+    }
 
     function syncKnowledgeTheme() {
       const frame = $("#knowledgeFrame");
       const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+      frame.contentWindow?.postMessage({
+        type: "lingshu-theme",
+        theme,
+        session: knowledgeFrameSession
+      }, knowledgeFrameMessageTarget());
+    }
+
+    async function handleKnowledgeStateMessage(data) {
+      const frame = $("#knowledgeFrame");
+      const reply = (value, error = "") => {
+        frame.contentWindow?.postMessage({
+          type: "lingshu-knowledge-state-result",
+          session: knowledgeFrameSession,
+          id: data.id,
+          ok: !error,
+          value: error ? null : value,
+          error
+        }, knowledgeFrameMessageTarget());
+      };
       try {
-        const knowledgeDocument = frame.contentDocument;
-        if (knowledgeDocument?.documentElement) {
-          const parentStyle = getComputedStyle(document.documentElement);
-          const variableMap = {
-            "--bg": "--page",
-            "--bg-2": "--surface-2",
-            "--panel": "--surface",
-            "--panel-2": "--surface-2",
-            "--line": "--line",
-            "--text": "--text",
-            "--text-dim": "--muted",
-            "--text-faint": "--muted",
-            "--gold": "--gold"
-          };
-          Object.entries(variableMap).forEach(([toolVariable, appVariable]) => {
-            const value = parentStyle.getPropertyValue(appVariable).trim();
-            if (value) knowledgeDocument.documentElement.style.setProperty(toolVariable, value);
-          });
-          window.__lingshuInstallUnifiedToolCss(knowledgeDocument, "knowledge");
-          const kicker = knowledgeDocument.querySelector(".hero .kicker");
-          if (kicker) kicker.textContent = "知识库 · 图鉴";
-          knowledgeDocument.documentElement.dataset.lingshuTheme = theme;
-          knowledgeDocument.documentElement.style.colorScheme = theme;
+        if (data.action === "load") reply(await window.__lingshuKnowledgeStateApi.load());
+        else if (data.action === "save") {
+          if (!data.values || typeof data.values !== "object" || Array.isArray(data.values)) throw new Error("知识库状态格式无效");
+          reply(await window.__lingshuKnowledgeStateApi.save(data));
         }
+        else if (data.action === "asset") reply(await loadKnowledgeAsset(data.name));
+        else reply(null, "不支持的知识库状态操作");
       } catch (error) {
-        frame.contentWindow?.postMessage({ type: "lingshu-theme", theme }, "*");
-        return;
+        reply(null, String(error?.message || error).slice(0, 1000));
       }
-      frame.contentWindow?.postMessage({ type: "lingshu-theme", theme }, "*");
+    }
+
+    async function loadKnowledgeAsset(name) {
+      if (!["knowledge-d3.js", "knowledge-words.js"].includes(name)) throw new Error("知识库资源名称无效");
+      if (location.protocol === "file:") {
+        if (name !== "knowledge-words.js") throw new Error("本地关联网络使用内置布局");
+        if (!window.__WORD_DECKS) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = new URL(name, location.href);
+            const timer = setTimeout(() => {
+              script.remove();
+              reject(new Error(`${name} 加载超时`));
+            }, 10000);
+            script.onload = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+            script.onerror = () => {
+              clearTimeout(timer);
+              script.remove();
+              reject(new Error(`${name} 加载失败`));
+            };
+            document.head.appendChild(script);
+          });
+        }
+        if (!Array.isArray(window.__WORD_DECKS) || !window.__WORD_DECKS.length) throw new Error("本地单词数据为空");
+        return { name, decks: window.__WORD_DECKS };
+      }
+      const response = await fetch(new URL(name, location.href), {
+        cache: "no-store",
+        credentials: "same-origin",
+        redirect: "error"
+      });
+      if (!response.ok) throw new Error(`${name} 返回 HTTP ${response.status}`);
+      const text = await response.text();
+      if (new Blob([text]).size > 2 * 1024 * 1024) throw new Error(`${name} 超过大小限制`);
+      return { name, text };
     }
 
     function loadMediaInsightTool() {
@@ -27253,12 +27488,21 @@ canvas{width:100%;display:block}
     }
 
 
-    // 先探一下 knowledge-page.html 在不在。Bridge 对 GET 提供静态文件，但不支持 HEAD，
-    // 所以这里用 GET 拿到响应头后立即取消响应体，避免为了探测下载完整页面。
+    // 优先用 HEAD 探测，兼容仅支持 GET 的旧服务；file:// 直接加载同目录页面。
     async function probeKnowledgePage() {
-      const response = await fetch("knowledge-page.html", { method: "GET", cache: "no-store" });
-      if (!response.ok) throw new Error(`knowledge-page.html 返回 HTTP ${response.status}`);
-      await response.body?.cancel();
+      if (location.protocol === "file:") return true;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+      try {
+        let response = await fetch("knowledge-page.html", { method: "HEAD", cache: "no-store", signal: controller.signal });
+        if (response.status === 405 || response.status === 501) {
+          response = await fetch("knowledge-page.html", { method: "GET", cache: "no-store", signal: controller.signal });
+          await response.body?.cancel();
+        }
+        if (!response.ok) throw new Error(`knowledge-page.html 返回 HTTP ${response.status}`);
+      } finally {
+        clearTimeout(timer);
+      }
       return true;
     }
 
@@ -27278,6 +27522,7 @@ canvas{width:100%;display:block}
       if (knowledgePagePromise) return knowledgePagePromise;
       const frame = $("#knowledgeFrame");
       const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+      const assetVersion = Date.now().toString(36);
       // doubao-fix-3c: 原来靠 iframe 的 load/error 判断成败，可 iframe 初次挂载的 about:blank
       // 也会触发 load，于是"探测失败"刚 reject，这里又被 load 当成成功（面板被藏起来、iframe 空白）。
       // 现在成败只看 fetch 探测结果，不再监听 load。
@@ -27286,7 +27531,7 @@ canvas{width:100%;display:block}
           frame.hidden = false;
           const fallback = $("#knowledgeFallback");
           if (fallback) fallback.hidden = true;
-          const url = `knowledge-page.html?theme=${encodeURIComponent(theme)}`;
+          const url = `knowledge-page.html?theme=${encodeURIComponent(theme)}&v=${encodeURIComponent(assetVersion)}&parentOrigin=${encodeURIComponent(location.origin)}&session=${encodeURIComponent(knowledgeFrameSession)}`;
           if (frame.getAttribute("src") !== url) frame.src = url;
           syncKnowledgeTheme();
           return true;
@@ -28664,7 +28909,14 @@ ${toolSource}
       const renderConversationsDebounced = debounce(renderConversations);
       const renderJiraBoardDebounced = debounce(renderJiraBoard);
       window.addEventListener("message", (event) => {
-        if (event.source !== $("#knowledgeFrame").contentWindow || !event.data) return;
+        const frame = $("#knowledgeFrame");
+        const knowledgeOriginValid = event.origin === "null" || (location.protocol === "file:" && event.origin === "file://");
+        if (event.source !== frame.contentWindow || !knowledgeOriginValid || !event.data) return;
+        if (event.data.session !== knowledgeFrameSession) return;
+        if (event.data.type === "lingshu-knowledge-state") {
+          handleKnowledgeStateMessage(event.data);
+          return;
+        }
         if (event.data.type === "lingshu-knowledge-forward") {
           startKnowledgeConversation(event.data);
           return;

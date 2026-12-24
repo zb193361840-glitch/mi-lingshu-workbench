@@ -17,7 +17,9 @@ file:///home/mi/develop/code/ai-chat-tool/lingshu/index.html
 | 文件 | 用途 |
 | --- | --- |
 | `index.html` | MI灵枢主页面 |
-| `knowledge-page.html` | 知识库页面（含图谱库与词卡数据，单文件） |
+| `knowledge-page.html` | 知识库页面与知识数据校验 |
+| `knowledge-d3.js` | 关联网络按需加载的 D3 运行库 |
+| `knowledge-words.js` | 高频单词视图按需加载的数据 |
 | `generate-skills-data.mjs` | 从 `/home/mi/.codex/skills` 生成技能与脚本清单 |
 | `skills-data.js` | 已保存的 Codex 技能清单，由 `index.html` 直接加载并在浏览器本地缓存 |
 
@@ -26,3 +28,8 @@ file:///home/mi/develop/code/ai-chat-tool/lingshu/index.html
 - 不要提交 API Key、访问令牌、私钥或设备凭据。
 - 不要公开包含个人文件路径、设备序列号、调试日志或会话数据的配置。
 - 生产部署时限制桥接服务的监听地址和访问权限。
+- 知识库在无同源权限的 sandbox iframe 中运行，页面使用 CSP 哈希、受控渲染和严格消息来源校验。
+- 知识库备注与浏览状态以 Bridge 状态文件为跨入口统一来源，本地存储仅用于旧数据迁移和故障兜底。
+- 仅修改知识库页面后运行 `python3 /home/mi/.codex/skills/html-tool/scripts/check_lingshu.py`；脚本会校验内联脚本哈希、容器结构、外部数据完整性和安全契约。
+- 更新 Bridge 代码后，需要在本机无活跃 Codex 任务时执行 `sudo systemctl restart html-tool-bridge.service`。
+- Nginx 部署层尚未同步安全响应头时，执行 `sudo python3 /home/mi/develop/code/ai-chat-tool/lingshu/.agents/apply-knowledge-security.py`；该命令会备份配置、校验语法并在失败时自动回滚。
