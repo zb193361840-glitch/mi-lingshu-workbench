@@ -18385,14 +18385,57 @@ canvas{width:100%;display:block}
     });
   }
 
-  function loadTextIntoLogViewer(win, name, text, bytes) {
+  function findOpenLogViewerTab(win, name) {
+    var targetName = String(name || '').trim();
+    if (!targetName || !win || !win.document) return null;
+    var tabs = win.document.querySelectorAll('#tabs .tab');
+    for (var index = 0; index < tabs.length; index += 1) {
+      var tab = tabs[index];
+      var label = tab.querySelector('.tn');
+      var tabName = String(label && label.textContent || tab.getAttribute('title') || '').trim();
+      if (tabName === targetName) return tab;
+    }
+    return null;
+  }
+
+  function activateLogViewerTab(win, tab) {
+    if (!tab) return false;
+    if (!tab.classList.contains('on')) tab.click();
+    return tab.classList.contains('on');
+  }
+
+  function waitForLogViewerTab(win, name) {
+    return new Promise(function (resolve) {
+      var deadline = Date.now() + 5000;
+      function check() {
+        var tab = findOpenLogViewerTab(win, name);
+        if (tab || Date.now() > deadline) {
+          resolve(tab);
+          return;
+        }
+        setTimeout(check, 50);
+      }
+      check();
+    });
+  }
+
+  async function loadTextIntoLogViewer(win, name, text, bytes) {
+    var existingTab = findOpenLogViewerTab(win, name);
+    if (existingTab) {
+      activateLogViewerTab(win, existingTab);
+      return true;
+    }
     var content = String(text || '');
     if (typeof win.__lingshuLogViewerLoad === 'function') {
       win.__lingshuLastLogChars = content.length;
-      return win.__lingshuLogViewerLoad(name, content);
+      win.__lingshuLogViewerLoad(name, content);
+      var loadedTab = await waitForLogViewerTab(win, name);
+      if (loadedTab) activateLogViewerTab(win, loadedTab);
+      return true;
     }
     if (typeof win.loadText === 'function') {
-      return win.loadText(name, content, null, null, bytes || content.length);
+      win.loadText(name, content, null, null, bytes || content.length);
+      return true;
     }
     throw new Error('日志阅读器加载接口不可用');
   }
@@ -18400,30 +18443,36 @@ canvas{width:100%;display:block}
   async function openLocalLogFiles(paths) {
     var list = (Array.isArray(paths) ? paths : [paths]).map(normalizeLocalLogItem);
     if (!list.length) throw new Error('至少提供一个日志路径');
-    var files = await Promise.all(list.map(function (item) {
-      return readLocalLogFile(item).then(function (detail) {
-        detail.line = item.line || 0;
-        return detail;
-      });
-    }));
     await loadLogViewerPage();
     var win = await waitForLocalLogViewer();
     var waitRestoreDeadline = Date.now() + 2500;
     while (win.restoring && Date.now() < waitRestoreDeadline) {
-      await new Promise(function (r) { setTimeout(r, 40); });
+      await new Promise(function (resolve) { setTimeout(resolve, 40); });
     }
-    var lastLine = 0;
-    files.forEach(function (file) {
-      loadTextIntoLogViewer(win, file.display_name, file.content, file.size);
-      if (file.line > 0) lastLine = file.line;
-    });
-    if (lastLine > 0 && typeof win.__lingshuLogViewerGotoLine === 'function') {
-      setTimeout(function () { win.__lingshuLogViewerGotoLine(lastLine); }, 80);
-      setTimeout(function () { win.__lingshuLogViewerGotoLine(lastLine); }, 260);
+    var files = [];
+    for (const item of list) {
+      var existingTab = findOpenLogViewerTab(win, item.name);
+      if (existingTab) {
+        activateLogViewerTab(win, existingTab);
+        if (item.line > 0 && typeof win.__lingshuLogViewerGotoLine === 'function') {
+          const targetLine = item.line;
+          setTimeout(function () { win.__lingshuLogViewerGotoLine(targetLine); }, 80);
+          setTimeout(function () { win.__lingshuLogViewerGotoLine(targetLine); }, 260);
+        }
+        files.push({ path: item.path, name: item.name, size: 0, line: item.line || 0, reused: true });
+        continue;
+      }
+      const file = await readLocalLogFile(item);
+      file.line = item.line || 0;
+      await loadTextIntoLogViewer(win, file.display_name, file.content, file.size);
+      if (file.line > 0 && typeof win.__lingshuLogViewerGotoLine === 'function') {
+        const targetLine = file.line;
+        setTimeout(function () { win.__lingshuLogViewerGotoLine(targetLine); }, 80);
+        setTimeout(function () { win.__lingshuLogViewerGotoLine(targetLine); }, 260);
+      }
+      files.push({ path: file.path, name: file.display_name, size: file.size, line: file.line || 0, reused: false });
     }
-    return files.map(function (file) {
-      return { path: file.path, name: file.display_name, size: file.size, line: file.line || 0 };
-    });
+    return files;
   }
 
   window.__lingshuOpenLocalLogFiles = openLocalLogFiles;
@@ -18709,6 +18758,12 @@ canvas{width:100%;display:block}
 //# sourceMappingURL=purify.min.js.map
   </script>
 <!-- #endregion 第三方·DOMPurify -->
+<!-- #region 第三方·Zustand 与 Zod -->
+  <script id="lingshu-state-runtime">
+(()=>{var Ve=Object.defineProperty;var Pe=(r,e)=>{for(var t in e)Ve(r,t,{get:e[t],enumerable:!0})};var Te=r=>{let e,t=new Set,s=(u,g)=>{let x=typeof u=="function"?u(e):u;if(!Object.is(x,e)){let pe=e;e=g??(typeof x!="object"||x===null)?x:Object.assign({},e,x),t.forEach(ue=>ue(e,pe))}},a=()=>e,i={setState:s,getState:a,getInitialState:()=>f,subscribe:u=>(t.add(u),()=>t.delete(u))},f=e=r(s,a,i);return i},Se=(r=>r?Te(r):Te);var xe={};Pe(xe,{BRAND:()=>ut,DIRTY:()=>L,EMPTY_PATH:()=>Ue,INVALID:()=>p,NEVER:()=>Yt,OK:()=>b,ParseStatus:()=>k,Schema:()=>_,ZodAny:()=>P,ZodArray:()=>$,ZodBigInt:()=>U,ZodBoolean:()=>F,ZodBranded:()=>fe,ZodCatch:()=>ee,ZodDate:()=>B,ZodDefault:()=>K,ZodDiscriminatedUnion:()=>_e,ZodEffects:()=>C,ZodEnum:()=>Q,ZodError:()=>w,ZodFirstPartyTypeKind:()=>m,ZodFunction:()=>ve,ZodIntersection:()=>Y,ZodIssueCode:()=>c,ZodLazy:()=>H,ZodLiteral:()=>G,ZodMap:()=>oe,ZodNaN:()=>de,ZodNativeEnum:()=>X,ZodNever:()=>A,ZodNull:()=>q,ZodNullable:()=>N,ZodNumber:()=>D,ZodObject:()=>T,ZodOptional:()=>S,ZodParsedType:()=>l,ZodPipeline:()=>he,ZodPromise:()=>z,ZodReadonly:()=>te,ZodRecord:()=>ge,ZodSchema:()=>_,ZodSet:()=>ce,ZodString:()=>V,ZodSymbol:()=>ne,ZodTransformer:()=>C,ZodTuple:()=>R,ZodType:()=>_,ZodUndefined:()=>W,ZodUnion:()=>J,ZodUnknown:()=>Z,ZodVoid:()=>ie,addIssueToContext:()=>d,any:()=>vt,array:()=>wt,bigint:()=>pt,boolean:()=>Me,coerce:()=>Jt,custom:()=>Ee,date:()=>mt,datetimeRegex:()=>Ne,defaultErrorMap:()=>I,discriminatedUnion:()=>Ct,effect:()=>zt,enum:()=>Mt,function:()=>Et,getErrorMap:()=>re,getParsedType:()=>j,instanceof:()=>ft,intersection:()=>At,isAborted:()=>me,isAsync:()=>se,isDirty:()=>ye,isValid:()=>M,late:()=>lt,lazy:()=>Zt,literal:()=>$t,makeIssue:()=>le,map:()=>Nt,nan:()=>ht,nativeEnum:()=>Vt,never:()=>kt,null:()=>gt,nullable:()=>Dt,number:()=>$e,object:()=>Tt,objectUtil:()=>ke,oboolean:()=>qt,onumber:()=>Wt,optional:()=>Lt,ostring:()=>Bt,pipeline:()=>Ft,preprocess:()=>Ut,promise:()=>Pt,quotelessJson:()=>ze,record:()=>Rt,set:()=>It,setErrorMap:()=>De,strictObject:()=>St,string:()=>Ze,symbol:()=>yt,transformer:()=>zt,tuple:()=>jt,undefined:()=>_t,union:()=>Ot,unknown:()=>xt,util:()=>v,void:()=>bt});var v;(function(r){r.assertEqual=a=>{};function e(a){}r.assertIs=e;function t(a){throw new Error}r.assertNever=t,r.arrayToEnum=a=>{let n={};for(let o of a)n[o]=o;return n},r.getValidEnumValues=a=>{let n=r.objectKeys(a).filter(i=>typeof a[a[i]]!="number"),o={};for(let i of n)o[i]=a[i];return r.objectValues(o)},r.objectValues=a=>r.objectKeys(a).map(function(n){return a[n]}),r.objectKeys=typeof Object.keys=="function"?a=>Object.keys(a):a=>{let n=[];for(let o in a)Object.prototype.hasOwnProperty.call(a,o)&&n.push(o);return n},r.find=(a,n)=>{for(let o of a)if(n(o))return o},r.isInteger=typeof Number.isInteger=="function"?a=>Number.isInteger(a):a=>typeof a=="number"&&Number.isFinite(a)&&Math.floor(a)===a;function s(a,n=" | "){return a.map(o=>typeof o=="string"?`'${o}'`:o).join(n)}r.joinValues=s,r.jsonStringifyReplacer=(a,n)=>typeof n=="bigint"?n.toString():n})(v||(v={}));var ke;(function(r){r.mergeShapes=(e,t)=>({...e,...t})})(ke||(ke={}));var l=v.arrayToEnum(["string","nan","number","integer","float","boolean","date","bigint","symbol","function","undefined","null","array","object","unknown","promise","void","never","map","set"]),j=r=>{switch(typeof r){case"undefined":return l.undefined;case"string":return l.string;case"number":return Number.isNaN(r)?l.nan:l.number;case"boolean":return l.boolean;case"function":return l.function;case"bigint":return l.bigint;case"symbol":return l.symbol;case"object":return Array.isArray(r)?l.array:r===null?l.null:r.then&&typeof r.then=="function"&&r.catch&&typeof r.catch=="function"?l.promise:typeof Map<"u"&&r instanceof Map?l.map:typeof Set<"u"&&r instanceof Set?l.set:typeof Date<"u"&&r instanceof Date?l.date:l.object;default:return l.unknown}};var c=v.arrayToEnum(["invalid_type","invalid_literal","custom","invalid_union","invalid_union_discriminator","invalid_enum_value","unrecognized_keys","invalid_arguments","invalid_return_type","invalid_date","invalid_string","too_small","too_big","invalid_intersection_types","not_multiple_of","not_finite"]),ze=r=>JSON.stringify(r,null,2).replace(/"([^"]+)":/g,"$1:"),w=class r extends Error{get errors(){return this.issues}constructor(e){super(),this.issues=[],this.addIssue=s=>{this.issues=[...this.issues,s]},this.addIssues=(s=[])=>{this.issues=[...this.issues,...s]};let t=new.target.prototype;Object.setPrototypeOf?Object.setPrototypeOf(this,t):this.__proto__=t,this.name="ZodError",this.issues=e}format(e){let t=e||function(n){return n.message},s={_errors:[]},a=n=>{for(let o of n.issues)if(o.code==="invalid_union")o.unionErrors.map(a);else if(o.code==="invalid_return_type")a(o.returnTypeError);else if(o.code==="invalid_arguments")a(o.argumentsError);else if(o.path.length===0)s._errors.push(t(o));else{let i=s,f=0;for(;f<o.path.length;){let u=o.path[f];f===o.path.length-1?(i[u]=i[u]||{_errors:[]},i[u]._errors.push(t(o))):i[u]=i[u]||{_errors:[]},i=i[u],f++}}};return a(this),s}static assert(e){if(!(e instanceof r))throw new Error(`Not a ZodError: ${e}`)}toString(){return this.message}get message(){return JSON.stringify(this.issues,v.jsonStringifyReplacer,2)}get isEmpty(){return this.issues.length===0}flatten(e=t=>t.message){let t={},s=[];for(let a of this.issues)if(a.path.length>0){let n=a.path[0];t[n]=t[n]||[],t[n].push(e(a))}else s.push(e(a));return{formErrors:s,fieldErrors:t}}get formErrors(){return this.flatten()}};w.create=r=>new w(r);var Le=(r,e)=>{let t;switch(r.code){case c.invalid_type:r.received===l.undefined?t="Required":t=`Expected ${r.expected}, received ${r.received}`;break;case c.invalid_literal:t=`Invalid literal value, expected ${JSON.stringify(r.expected,v.jsonStringifyReplacer)}`;break;case c.unrecognized_keys:t=`Unrecognized key(s) in object: ${v.joinValues(r.keys,", ")}`;break;case c.invalid_union:t="Invalid input";break;case c.invalid_union_discriminator:t=`Invalid discriminator value. Expected ${v.joinValues(r.options)}`;break;case c.invalid_enum_value:t=`Invalid enum value. Expected ${v.joinValues(r.options)}, received '${r.received}'`;break;case c.invalid_arguments:t="Invalid function arguments";break;case c.invalid_return_type:t="Invalid function return type";break;case c.invalid_date:t="Invalid date";break;case c.invalid_string:typeof r.validation=="object"?"includes"in r.validation?(t=`Invalid input: must include "${r.validation.includes}"`,typeof r.validation.position=="number"&&(t=`${t} at one or more positions greater than or equal to ${r.validation.position}`)):"startsWith"in r.validation?t=`Invalid input: must start with "${r.validation.startsWith}"`:"endsWith"in r.validation?t=`Invalid input: must end with "${r.validation.endsWith}"`:v.assertNever(r.validation):r.validation!=="regex"?t=`Invalid ${r.validation}`:t="Invalid";break;case c.too_small:r.type==="array"?t=`Array must contain ${r.exact?"exactly":r.inclusive?"at least":"more than"} ${r.minimum} element(s)`:r.type==="string"?t=`String must contain ${r.exact?"exactly":r.inclusive?"at least":"over"} ${r.minimum} character(s)`:r.type==="number"?t=`Number must be ${r.exact?"exactly equal to ":r.inclusive?"greater than or equal to ":"greater than "}${r.minimum}`:r.type==="bigint"?t=`Number must be ${r.exact?"exactly equal to ":r.inclusive?"greater than or equal to ":"greater than "}${r.minimum}`:r.type==="date"?t=`Date must be ${r.exact?"exactly equal to ":r.inclusive?"greater than or equal to ":"greater than "}${new Date(Number(r.minimum))}`:t="Invalid input";break;case c.too_big:r.type==="array"?t=`Array must contain ${r.exact?"exactly":r.inclusive?"at most":"less than"} ${r.maximum} element(s)`:r.type==="string"?t=`String must contain ${r.exact?"exactly":r.inclusive?"at most":"under"} ${r.maximum} character(s)`:r.type==="number"?t=`Number must be ${r.exact?"exactly":r.inclusive?"less than or equal to":"less than"} ${r.maximum}`:r.type==="bigint"?t=`BigInt must be ${r.exact?"exactly":r.inclusive?"less than or equal to":"less than"} ${r.maximum}`:r.type==="date"?t=`Date must be ${r.exact?"exactly":r.inclusive?"smaller than or equal to":"smaller than"} ${new Date(Number(r.maximum))}`:t="Invalid input";break;case c.custom:t="Invalid input";break;case c.invalid_intersection_types:t="Intersection results could not be merged";break;case c.not_multiple_of:t=`Number must be a multiple of ${r.multipleOf}`;break;case c.not_finite:t="Number must be finite";break;default:t=e.defaultError,v.assertNever(r)}return{message:t}},I=Le;var Oe=I;function De(r){Oe=r}function re(){return Oe}var le=r=>{let{data:e,path:t,errorMaps:s,issueData:a}=r,n=[...t,...a.path||[]],o={...a,path:n};if(a.message!==void 0)return{...a,path:n,message:a.message};let i="",f=s.filter(u=>!!u).slice().reverse();for(let u of f)i=u(o,{data:e,defaultError:i}).message;return{...a,path:n,message:i}},Ue=[];function d(r,e){let t=re(),s=le({issueData:e,data:r.data,path:r.path,errorMaps:[r.common.contextualErrorMap,r.schemaErrorMap,t,t===I?void 0:I].filter(a=>!!a)});r.common.issues.push(s)}var k=class r{constructor(){this.value="valid"}dirty(){this.value==="valid"&&(this.value="dirty")}abort(){this.value!=="aborted"&&(this.value="aborted")}static mergeArray(e,t){let s=[];for(let a of t){if(a.status==="aborted")return p;a.status==="dirty"&&e.dirty(),s.push(a.value)}return{status:e.value,value:s}}static async mergeObjectAsync(e,t){let s=[];for(let a of t){let n=await a.key,o=await a.value;s.push({key:n,value:o})}return r.mergeObjectSync(e,s)}static mergeObjectSync(e,t){let s={};for(let a of t){let{key:n,value:o}=a;if(n.status==="aborted"||o.status==="aborted")return p;n.status==="dirty"&&e.dirty(),o.status==="dirty"&&e.dirty(),n.value!=="__proto__"&&(typeof o.value<"u"||a.alwaysSet)&&(s[n.value]=o.value)}return{status:e.value,value:s}}},p=Object.freeze({status:"aborted"}),L=r=>({status:"dirty",value:r}),b=r=>({status:"valid",value:r}),me=r=>r.status==="aborted",ye=r=>r.status==="dirty",M=r=>r.status==="valid",se=r=>typeof Promise<"u"&&r instanceof Promise;var h;(function(r){r.errToObj=e=>typeof e=="string"?{message:e}:e||{},r.toString=e=>typeof e=="string"?e:e?.message})(h||(h={}));var O=class{constructor(e,t,s,a){this._cachedPath=[],this.parent=e,this.data=t,this._path=s,this._key=a}get path(){return this._cachedPath.length||(Array.isArray(this._key)?this._cachedPath.push(...this._path,...this._key):this._cachedPath.push(...this._path,this._key)),this._cachedPath}},Ce=(r,e)=>{if(M(e))return{success:!0,data:e.value};if(!r.common.issues.length)throw new Error("Validation failed but no issues detected.");return{success:!1,get error(){if(this._error)return this._error;let t=new w(r.common.issues);return this._error=t,this._error}}};function y(r){if(!r)return{};let{errorMap:e,invalid_type_error:t,required_error:s,description:a}=r;if(e&&(t||s))throw new Error(`Can't use "invalid_type_error" or "required_error" in conjunction with custom error map.`);return e?{errorMap:e,description:a}:{errorMap:(o,i)=>{let{message:f}=r;return o.code==="invalid_enum_value"?{message:f??i.defaultError}:typeof i.data>"u"?{message:f??s??i.defaultError}:o.code!=="invalid_type"?{message:i.defaultError}:{message:f??t??i.defaultError}},description:a}}var _=class{get description(){return this._def.description}_getType(e){return j(e.data)}_getOrReturnCtx(e,t){return t||{common:e.parent.common,data:e.data,parsedType:j(e.data),schemaErrorMap:this._def.errorMap,path:e.path,parent:e.parent}}_processInputParams(e){return{status:new k,ctx:{common:e.parent.common,data:e.data,parsedType:j(e.data),schemaErrorMap:this._def.errorMap,path:e.path,parent:e.parent}}}_parseSync(e){let t=this._parse(e);if(se(t))throw new Error("Synchronous parse encountered promise.");return t}_parseAsync(e){let t=this._parse(e);return Promise.resolve(t)}parse(e,t){let s=this.safeParse(e,t);if(s.success)return s.data;throw s.error}safeParse(e,t){let s={common:{issues:[],async:t?.async??!1,contextualErrorMap:t?.errorMap},path:t?.path||[],schemaErrorMap:this._def.errorMap,parent:null,data:e,parsedType:j(e)},a=this._parseSync({data:e,path:s.path,parent:s});return Ce(s,a)}"~validate"(e){let t={common:{issues:[],async:!!this["~standard"].async},path:[],schemaErrorMap:this._def.errorMap,parent:null,data:e,parsedType:j(e)};if(!this["~standard"].async)try{let s=this._parseSync({data:e,path:[],parent:t});return M(s)?{value:s.value}:{issues:t.common.issues}}catch(s){s?.message?.toLowerCase()?.includes("encountered")&&(this["~standard"].async=!0),t.common={issues:[],async:!0}}return this._parseAsync({data:e,path:[],parent:t}).then(s=>M(s)?{value:s.value}:{issues:t.common.issues})}async parseAsync(e,t){let s=await this.safeParseAsync(e,t);if(s.success)return s.data;throw s.error}async safeParseAsync(e,t){let s={common:{issues:[],contextualErrorMap:t?.errorMap,async:!0},path:t?.path||[],schemaErrorMap:this._def.errorMap,parent:null,data:e,parsedType:j(e)},a=this._parse({data:e,path:s.path,parent:s}),n=await(se(a)?a:Promise.resolve(a));return Ce(s,n)}refine(e,t){let s=a=>typeof t=="string"||typeof t>"u"?{message:t}:typeof t=="function"?t(a):t;return this._refinement((a,n)=>{let o=e(a),i=()=>n.addIssue({code:c.custom,...s(a)});return typeof Promise<"u"&&o instanceof Promise?o.then(f=>f?!0:(i(),!1)):o?!0:(i(),!1)})}refinement(e,t){return this._refinement((s,a)=>e(s)?!0:(a.addIssue(typeof t=="function"?t(s,a):t),!1))}_refinement(e){return new C({schema:this,typeName:m.ZodEffects,effect:{type:"refinement",refinement:e}})}superRefine(e){return this._refinement(e)}constructor(e){this.spa=this.safeParseAsync,this._def=e,this.parse=this.parse.bind(this),this.safeParse=this.safeParse.bind(this),this.parseAsync=this.parseAsync.bind(this),this.safeParseAsync=this.safeParseAsync.bind(this),this.spa=this.spa.bind(this),this.refine=this.refine.bind(this),this.refinement=this.refinement.bind(this),this.superRefine=this.superRefine.bind(this),this.optional=this.optional.bind(this),this.nullable=this.nullable.bind(this),this.nullish=this.nullish.bind(this),this.array=this.array.bind(this),this.promise=this.promise.bind(this),this.or=this.or.bind(this),this.and=this.and.bind(this),this.transform=this.transform.bind(this),this.brand=this.brand.bind(this),this.default=this.default.bind(this),this.catch=this.catch.bind(this),this.describe=this.describe.bind(this),this.pipe=this.pipe.bind(this),this.readonly=this.readonly.bind(this),this.isNullable=this.isNullable.bind(this),this.isOptional=this.isOptional.bind(this),this["~standard"]={version:1,vendor:"zod",validate:t=>this["~validate"](t)}}optional(){return S.create(this,this._def)}nullable(){return N.create(this,this._def)}nullish(){return this.nullable().optional()}array(){return $.create(this)}promise(){return z.create(this,this._def)}or(e){return J.create([this,e],this._def)}and(e){return Y.create(this,e,this._def)}transform(e){return new C({...y(this._def),schema:this,typeName:m.ZodEffects,effect:{type:"transform",transform:e}})}default(e){let t=typeof e=="function"?e:()=>e;return new K({...y(this._def),innerType:this,defaultValue:t,typeName:m.ZodDefault})}brand(){return new fe({typeName:m.ZodBranded,type:this,...y(this._def)})}catch(e){let t=typeof e=="function"?e:()=>e;return new ee({...y(this._def),innerType:this,catchValue:t,typeName:m.ZodCatch})}describe(e){let t=this.constructor;return new t({...this._def,description:e})}pipe(e){return he.create(this,e)}readonly(){return te.create(this)}isOptional(){return this.safeParse(void 0).success}isNullable(){return this.safeParse(null).success}},Fe=/^c[^\s-]{8,}$/i,Be=/^[0-9a-z]+$/,We=/^[0-9A-HJKMNP-TV-Z]{26}$/i,qe=/^[0-9a-fA-F]{8}\b-[0-9a-fA-F]{4}\b-[0-9a-fA-F]{4}\b-[0-9a-fA-F]{4}\b-[0-9a-fA-F]{12}$/i,Je=/^[a-z0-9_-]{21}$/i,Ye=/^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]*$/,He=/^[-+]?P(?!$)(?:(?:[-+]?\d+Y)|(?:[-+]?\d+[.,]\d+Y$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:(?:[-+]?\d+W)|(?:[-+]?\d+[.,]\d+W$))?(?:(?:[-+]?\d+D)|(?:[-+]?\d+[.,]\d+D$))?(?:T(?=[\d+-])(?:(?:[-+]?\d+H)|(?:[-+]?\d+[.,]\d+H$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:[-+]?\d+(?:[.,]\d+)?S)?)??$/,Ge=/^(?!\.)(?!.*\.\.)([A-Z0-9_'+\-\.]*)[A-Z0-9_+-]@([A-Z0-9][A-Z0-9\-]*\.)+[A-Z]{2,}$/i,Qe="^(\\p{Extended_Pictographic}|\\p{Emoji_Component})+$",be,Xe=/^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$/,Ke=/^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\/(3[0-2]|[12]?[0-9])$/,et=/^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))$/,tt=/^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$/,rt=/^([0-9a-zA-Z+/]{4})*(([0-9a-zA-Z+/]{2}==)|([0-9a-zA-Z+/]{3}=))?$/,st=/^([0-9a-zA-Z-_]{4})*(([0-9a-zA-Z-_]{2}(==)?)|([0-9a-zA-Z-_]{3}(=)?))?$/,je="((\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-((0[13578]|1[02])-(0[1-9]|[12]\\d|3[01])|(0[469]|11)-(0[1-9]|[12]\\d|30)|(02)-(0[1-9]|1\\d|2[0-8])))",at=new RegExp(`^${je}$`);function Re(r){let e="[0-5]\\d";r.precision?e=`${e}\\.\\d{${r.precision}}`:r.precision==null&&(e=`${e}(\\.\\d+)?`);let t=r.precision?"+":"?";return`([01]\\d|2[0-3]):[0-5]\\d(:${e})${t}`}function nt(r){return new RegExp(`^${Re(r)}$`)}function Ne(r){let e=`${je}T${Re(r)}`,t=[];return t.push(r.local?"Z?":"Z"),r.offset&&t.push("([+-]\\d{2}:?\\d{2})"),e=`${e}(${t.join("|")})`,new RegExp(`^${e}$`)}function it(r,e){return!!((e==="v4"||!e)&&Xe.test(r)||(e==="v6"||!e)&&et.test(r))}function ot(r,e){if(!Ye.test(r))return!1;try{let[t]=r.split(".");if(!t)return!1;let s=t.replace(/-/g,"+").replace(/_/g,"/").padEnd(t.length+(4-t.length%4)%4,"="),a=JSON.parse(atob(s));return!(typeof a!="object"||a===null||"typ"in a&&a?.typ!=="JWT"||!a.alg||e&&a.alg!==e)}catch{return!1}}function ct(r,e){return!!((e==="v4"||!e)&&Ke.test(r)||(e==="v6"||!e)&&tt.test(r))}var V=class r extends _{_parse(e){if(this._def.coerce&&(e.data=String(e.data)),this._getType(e)!==l.string){let n=this._getOrReturnCtx(e);return d(n,{code:c.invalid_type,expected:l.string,received:n.parsedType}),p}let s=new k,a;for(let n of this._def.checks)if(n.kind==="min")e.data.length<n.value&&(a=this._getOrReturnCtx(e,a),d(a,{code:c.too_small,minimum:n.value,type:"string",inclusive:!0,exact:!1,message:n.message}),s.dirty());else if(n.kind==="max")e.data.length>n.value&&(a=this._getOrReturnCtx(e,a),d(a,{code:c.too_big,maximum:n.value,type:"string",inclusive:!0,exact:!1,message:n.message}),s.dirty());else if(n.kind==="length"){let o=e.data.length>n.value,i=e.data.length<n.value;(o||i)&&(a=this._getOrReturnCtx(e,a),o?d(a,{code:c.too_big,maximum:n.value,type:"string",inclusive:!0,exact:!0,message:n.message}):i&&d(a,{code:c.too_small,minimum:n.value,type:"string",inclusive:!0,exact:!0,message:n.message}),s.dirty())}else if(n.kind==="email")Ge.test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"email",code:c.invalid_string,message:n.message}),s.dirty());else if(n.kind==="emoji")be||(be=new RegExp(Qe,"u")),be.test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"emoji",code:c.invalid_string,message:n.message}),s.dirty());else if(n.kind==="uuid")qe.test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"uuid",code:c.invalid_string,message:n.message}),s.dirty());else if(n.kind==="nanoid")Je.test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"nanoid",code:c.invalid_string,message:n.message}),s.dirty());else if(n.kind==="cuid")Fe.test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"cuid",code:c.invalid_string,message:n.message}),s.dirty());else if(n.kind==="cuid2")Be.test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"cuid2",code:c.invalid_string,message:n.message}),s.dirty());else if(n.kind==="ulid")We.test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"ulid",code:c.invalid_string,message:n.message}),s.dirty());else if(n.kind==="url")try{new URL(e.data)}catch{a=this._getOrReturnCtx(e,a),d(a,{validation:"url",code:c.invalid_string,message:n.message}),s.dirty()}else n.kind==="regex"?(n.regex.lastIndex=0,n.regex.test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"regex",code:c.invalid_string,message:n.message}),s.dirty())):n.kind==="trim"?e.data=e.data.trim():n.kind==="includes"?e.data.includes(n.value,n.position)||(a=this._getOrReturnCtx(e,a),d(a,{code:c.invalid_string,validation:{includes:n.value,position:n.position},message:n.message}),s.dirty()):n.kind==="toLowerCase"?e.data=e.data.toLowerCase():n.kind==="toUpperCase"?e.data=e.data.toUpperCase():n.kind==="startsWith"?e.data.startsWith(n.value)||(a=this._getOrReturnCtx(e,a),d(a,{code:c.invalid_string,validation:{startsWith:n.value},message:n.message}),s.dirty()):n.kind==="endsWith"?e.data.endsWith(n.value)||(a=this._getOrReturnCtx(e,a),d(a,{code:c.invalid_string,validation:{endsWith:n.value},message:n.message}),s.dirty()):n.kind==="datetime"?Ne(n).test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{code:c.invalid_string,validation:"datetime",message:n.message}),s.dirty()):n.kind==="date"?at.test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{code:c.invalid_string,validation:"date",message:n.message}),s.dirty()):n.kind==="time"?nt(n).test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{code:c.invalid_string,validation:"time",message:n.message}),s.dirty()):n.kind==="duration"?He.test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"duration",code:c.invalid_string,message:n.message}),s.dirty()):n.kind==="ip"?it(e.data,n.version)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"ip",code:c.invalid_string,message:n.message}),s.dirty()):n.kind==="jwt"?ot(e.data,n.alg)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"jwt",code:c.invalid_string,message:n.message}),s.dirty()):n.kind==="cidr"?ct(e.data,n.version)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"cidr",code:c.invalid_string,message:n.message}),s.dirty()):n.kind==="base64"?rt.test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"base64",code:c.invalid_string,message:n.message}),s.dirty()):n.kind==="base64url"?st.test(e.data)||(a=this._getOrReturnCtx(e,a),d(a,{validation:"base64url",code:c.invalid_string,message:n.message}),s.dirty()):v.assertNever(n);return{status:s.value,value:e.data}}_regex(e,t,s){return this.refinement(a=>e.test(a),{validation:t,code:c.invalid_string,...h.errToObj(s)})}_addCheck(e){return new r({...this._def,checks:[...this._def.checks,e]})}email(e){return this._addCheck({kind:"email",...h.errToObj(e)})}url(e){return this._addCheck({kind:"url",...h.errToObj(e)})}emoji(e){return this._addCheck({kind:"emoji",...h.errToObj(e)})}uuid(e){return this._addCheck({kind:"uuid",...h.errToObj(e)})}nanoid(e){return this._addCheck({kind:"nanoid",...h.errToObj(e)})}cuid(e){return this._addCheck({kind:"cuid",...h.errToObj(e)})}cuid2(e){return this._addCheck({kind:"cuid2",...h.errToObj(e)})}ulid(e){return this._addCheck({kind:"ulid",...h.errToObj(e)})}base64(e){return this._addCheck({kind:"base64",...h.errToObj(e)})}base64url(e){return this._addCheck({kind:"base64url",...h.errToObj(e)})}jwt(e){return this._addCheck({kind:"jwt",...h.errToObj(e)})}ip(e){return this._addCheck({kind:"ip",...h.errToObj(e)})}cidr(e){return this._addCheck({kind:"cidr",...h.errToObj(e)})}datetime(e){return typeof e=="string"?this._addCheck({kind:"datetime",precision:null,offset:!1,local:!1,message:e}):this._addCheck({kind:"datetime",precision:typeof e?.precision>"u"?null:e?.precision,offset:e?.offset??!1,local:e?.local??!1,...h.errToObj(e?.message)})}date(e){return this._addCheck({kind:"date",message:e})}time(e){return typeof e=="string"?this._addCheck({kind:"time",precision:null,message:e}):this._addCheck({kind:"time",precision:typeof e?.precision>"u"?null:e?.precision,...h.errToObj(e?.message)})}duration(e){return this._addCheck({kind:"duration",...h.errToObj(e)})}regex(e,t){return this._addCheck({kind:"regex",regex:e,...h.errToObj(t)})}includes(e,t){return this._addCheck({kind:"includes",value:e,position:t?.position,...h.errToObj(t?.message)})}startsWith(e,t){return this._addCheck({kind:"startsWith",value:e,...h.errToObj(t)})}endsWith(e,t){return this._addCheck({kind:"endsWith",value:e,...h.errToObj(t)})}min(e,t){return this._addCheck({kind:"min",value:e,...h.errToObj(t)})}max(e,t){return this._addCheck({kind:"max",value:e,...h.errToObj(t)})}length(e,t){return this._addCheck({kind:"length",value:e,...h.errToObj(t)})}nonempty(e){return this.min(1,h.errToObj(e))}trim(){return new r({...this._def,checks:[...this._def.checks,{kind:"trim"}]})}toLowerCase(){return new r({...this._def,checks:[...this._def.checks,{kind:"toLowerCase"}]})}toUpperCase(){return new r({...this._def,checks:[...this._def.checks,{kind:"toUpperCase"}]})}get isDatetime(){return!!this._def.checks.find(e=>e.kind==="datetime")}get isDate(){return!!this._def.checks.find(e=>e.kind==="date")}get isTime(){return!!this._def.checks.find(e=>e.kind==="time")}get isDuration(){return!!this._def.checks.find(e=>e.kind==="duration")}get isEmail(){return!!this._def.checks.find(e=>e.kind==="email")}get isURL(){return!!this._def.checks.find(e=>e.kind==="url")}get isEmoji(){return!!this._def.checks.find(e=>e.kind==="emoji")}get isUUID(){return!!this._def.checks.find(e=>e.kind==="uuid")}get isNANOID(){return!!this._def.checks.find(e=>e.kind==="nanoid")}get isCUID(){return!!this._def.checks.find(e=>e.kind==="cuid")}get isCUID2(){return!!this._def.checks.find(e=>e.kind==="cuid2")}get isULID(){return!!this._def.checks.find(e=>e.kind==="ulid")}get isIP(){return!!this._def.checks.find(e=>e.kind==="ip")}get isCIDR(){return!!this._def.checks.find(e=>e.kind==="cidr")}get isBase64(){return!!this._def.checks.find(e=>e.kind==="base64")}get isBase64url(){return!!this._def.checks.find(e=>e.kind==="base64url")}get minLength(){let e=null;for(let t of this._def.checks)t.kind==="min"&&(e===null||t.value>e)&&(e=t.value);return e}get maxLength(){let e=null;for(let t of this._def.checks)t.kind==="max"&&(e===null||t.value<e)&&(e=t.value);return e}};V.create=r=>new V({checks:[],typeName:m.ZodString,coerce:r?.coerce??!1,...y(r)});function dt(r,e){let t=(r.toString().split(".")[1]||"").length,s=(e.toString().split(".")[1]||"").length,a=t>s?t:s,n=Number.parseInt(r.toFixed(a).replace(".","")),o=Number.parseInt(e.toFixed(a).replace(".",""));return n%o/10**a}var D=class r extends _{constructor(){super(...arguments),this.min=this.gte,this.max=this.lte,this.step=this.multipleOf}_parse(e){if(this._def.coerce&&(e.data=Number(e.data)),this._getType(e)!==l.number){let n=this._getOrReturnCtx(e);return d(n,{code:c.invalid_type,expected:l.number,received:n.parsedType}),p}let s,a=new k;for(let n of this._def.checks)n.kind==="int"?v.isInteger(e.data)||(s=this._getOrReturnCtx(e,s),d(s,{code:c.invalid_type,expected:"integer",received:"float",message:n.message}),a.dirty()):n.kind==="min"?(n.inclusive?e.data<n.value:e.data<=n.value)&&(s=this._getOrReturnCtx(e,s),d(s,{code:c.too_small,minimum:n.value,type:"number",inclusive:n.inclusive,exact:!1,message:n.message}),a.dirty()):n.kind==="max"?(n.inclusive?e.data>n.value:e.data>=n.value)&&(s=this._getOrReturnCtx(e,s),d(s,{code:c.too_big,maximum:n.value,type:"number",inclusive:n.inclusive,exact:!1,message:n.message}),a.dirty()):n.kind==="multipleOf"?dt(e.data,n.value)!==0&&(s=this._getOrReturnCtx(e,s),d(s,{code:c.not_multiple_of,multipleOf:n.value,message:n.message}),a.dirty()):n.kind==="finite"?Number.isFinite(e.data)||(s=this._getOrReturnCtx(e,s),d(s,{code:c.not_finite,message:n.message}),a.dirty()):v.assertNever(n);return{status:a.value,value:e.data}}gte(e,t){return this.setLimit("min",e,!0,h.toString(t))}gt(e,t){return this.setLimit("min",e,!1,h.toString(t))}lte(e,t){return this.setLimit("max",e,!0,h.toString(t))}lt(e,t){return this.setLimit("max",e,!1,h.toString(t))}setLimit(e,t,s,a){return new r({...this._def,checks:[...this._def.checks,{kind:e,value:t,inclusive:s,message:h.toString(a)}]})}_addCheck(e){return new r({...this._def,checks:[...this._def.checks,e]})}int(e){return this._addCheck({kind:"int",message:h.toString(e)})}positive(e){return this._addCheck({kind:"min",value:0,inclusive:!1,message:h.toString(e)})}negative(e){return this._addCheck({kind:"max",value:0,inclusive:!1,message:h.toString(e)})}nonpositive(e){return this._addCheck({kind:"max",value:0,inclusive:!0,message:h.toString(e)})}nonnegative(e){return this._addCheck({kind:"min",value:0,inclusive:!0,message:h.toString(e)})}multipleOf(e,t){return this._addCheck({kind:"multipleOf",value:e,message:h.toString(t)})}finite(e){return this._addCheck({kind:"finite",message:h.toString(e)})}safe(e){return this._addCheck({kind:"min",inclusive:!0,value:Number.MIN_SAFE_INTEGER,message:h.toString(e)})._addCheck({kind:"max",inclusive:!0,value:Number.MAX_SAFE_INTEGER,message:h.toString(e)})}get minValue(){let e=null;for(let t of this._def.checks)t.kind==="min"&&(e===null||t.value>e)&&(e=t.value);return e}get maxValue(){let e=null;for(let t of this._def.checks)t.kind==="max"&&(e===null||t.value<e)&&(e=t.value);return e}get isInt(){return!!this._def.checks.find(e=>e.kind==="int"||e.kind==="multipleOf"&&v.isInteger(e.value))}get isFinite(){let e=null,t=null;for(let s of this._def.checks){if(s.kind==="finite"||s.kind==="int"||s.kind==="multipleOf")return!0;s.kind==="min"?(t===null||s.value>t)&&(t=s.value):s.kind==="max"&&(e===null||s.value<e)&&(e=s.value)}return Number.isFinite(t)&&Number.isFinite(e)}};D.create=r=>new D({checks:[],typeName:m.ZodNumber,coerce:r?.coerce||!1,...y(r)});var U=class r extends _{constructor(){super(...arguments),this.min=this.gte,this.max=this.lte}_parse(e){if(this._def.coerce)try{e.data=BigInt(e.data)}catch{return this._getInvalidInput(e)}if(this._getType(e)!==l.bigint)return this._getInvalidInput(e);let s,a=new k;for(let n of this._def.checks)n.kind==="min"?(n.inclusive?e.data<n.value:e.data<=n.value)&&(s=this._getOrReturnCtx(e,s),d(s,{code:c.too_small,type:"bigint",minimum:n.value,inclusive:n.inclusive,message:n.message}),a.dirty()):n.kind==="max"?(n.inclusive?e.data>n.value:e.data>=n.value)&&(s=this._getOrReturnCtx(e,s),d(s,{code:c.too_big,type:"bigint",maximum:n.value,inclusive:n.inclusive,message:n.message}),a.dirty()):n.kind==="multipleOf"?e.data%n.value!==BigInt(0)&&(s=this._getOrReturnCtx(e,s),d(s,{code:c.not_multiple_of,multipleOf:n.value,message:n.message}),a.dirty()):v.assertNever(n);return{status:a.value,value:e.data}}_getInvalidInput(e){let t=this._getOrReturnCtx(e);return d(t,{code:c.invalid_type,expected:l.bigint,received:t.parsedType}),p}gte(e,t){return this.setLimit("min",e,!0,h.toString(t))}gt(e,t){return this.setLimit("min",e,!1,h.toString(t))}lte(e,t){return this.setLimit("max",e,!0,h.toString(t))}lt(e,t){return this.setLimit("max",e,!1,h.toString(t))}setLimit(e,t,s,a){return new r({...this._def,checks:[...this._def.checks,{kind:e,value:t,inclusive:s,message:h.toString(a)}]})}_addCheck(e){return new r({...this._def,checks:[...this._def.checks,e]})}positive(e){return this._addCheck({kind:"min",value:BigInt(0),inclusive:!1,message:h.toString(e)})}negative(e){return this._addCheck({kind:"max",value:BigInt(0),inclusive:!1,message:h.toString(e)})}nonpositive(e){return this._addCheck({kind:"max",value:BigInt(0),inclusive:!0,message:h.toString(e)})}nonnegative(e){return this._addCheck({kind:"min",value:BigInt(0),inclusive:!0,message:h.toString(e)})}multipleOf(e,t){return this._addCheck({kind:"multipleOf",value:e,message:h.toString(t)})}get minValue(){let e=null;for(let t of this._def.checks)t.kind==="min"&&(e===null||t.value>e)&&(e=t.value);return e}get maxValue(){let e=null;for(let t of this._def.checks)t.kind==="max"&&(e===null||t.value<e)&&(e=t.value);return e}};U.create=r=>new U({checks:[],typeName:m.ZodBigInt,coerce:r?.coerce??!1,...y(r)});var F=class extends _{_parse(e){if(this._def.coerce&&(e.data=!!e.data),this._getType(e)!==l.boolean){let s=this._getOrReturnCtx(e);return d(s,{code:c.invalid_type,expected:l.boolean,received:s.parsedType}),p}return b(e.data)}};F.create=r=>new F({typeName:m.ZodBoolean,coerce:r?.coerce||!1,...y(r)});var B=class r extends _{_parse(e){if(this._def.coerce&&(e.data=new Date(e.data)),this._getType(e)!==l.date){let n=this._getOrReturnCtx(e);return d(n,{code:c.invalid_type,expected:l.date,received:n.parsedType}),p}if(Number.isNaN(e.data.getTime())){let n=this._getOrReturnCtx(e);return d(n,{code:c.invalid_date}),p}let s=new k,a;for(let n of this._def.checks)n.kind==="min"?e.data.getTime()<n.value&&(a=this._getOrReturnCtx(e,a),d(a,{code:c.too_small,message:n.message,inclusive:!0,exact:!1,minimum:n.value,type:"date"}),s.dirty()):n.kind==="max"?e.data.getTime()>n.value&&(a=this._getOrReturnCtx(e,a),d(a,{code:c.too_big,message:n.message,inclusive:!0,exact:!1,maximum:n.value,type:"date"}),s.dirty()):v.assertNever(n);return{status:s.value,value:new Date(e.data.getTime())}}_addCheck(e){return new r({...this._def,checks:[...this._def.checks,e]})}min(e,t){return this._addCheck({kind:"min",value:e.getTime(),message:h.toString(t)})}max(e,t){return this._addCheck({kind:"max",value:e.getTime(),message:h.toString(t)})}get minDate(){let e=null;for(let t of this._def.checks)t.kind==="min"&&(e===null||t.value>e)&&(e=t.value);return e!=null?new Date(e):null}get maxDate(){let e=null;for(let t of this._def.checks)t.kind==="max"&&(e===null||t.value<e)&&(e=t.value);return e!=null?new Date(e):null}};B.create=r=>new B({checks:[],coerce:r?.coerce||!1,typeName:m.ZodDate,...y(r)});var ne=class extends _{_parse(e){if(this._getType(e)!==l.symbol){let s=this._getOrReturnCtx(e);return d(s,{code:c.invalid_type,expected:l.symbol,received:s.parsedType}),p}return b(e.data)}};ne.create=r=>new ne({typeName:m.ZodSymbol,...y(r)});var W=class extends _{_parse(e){if(this._getType(e)!==l.undefined){let s=this._getOrReturnCtx(e);return d(s,{code:c.invalid_type,expected:l.undefined,received:s.parsedType}),p}return b(e.data)}};W.create=r=>new W({typeName:m.ZodUndefined,...y(r)});var q=class extends _{_parse(e){if(this._getType(e)!==l.null){let s=this._getOrReturnCtx(e);return d(s,{code:c.invalid_type,expected:l.null,received:s.parsedType}),p}return b(e.data)}};q.create=r=>new q({typeName:m.ZodNull,...y(r)});var P=class extends _{constructor(){super(...arguments),this._any=!0}_parse(e){return b(e.data)}};P.create=r=>new P({typeName:m.ZodAny,...y(r)});var Z=class extends _{constructor(){super(...arguments),this._unknown=!0}_parse(e){return b(e.data)}};Z.create=r=>new Z({typeName:m.ZodUnknown,...y(r)});var A=class extends _{_parse(e){let t=this._getOrReturnCtx(e);return d(t,{code:c.invalid_type,expected:l.never,received:t.parsedType}),p}};A.create=r=>new A({typeName:m.ZodNever,...y(r)});var ie=class extends _{_parse(e){if(this._getType(e)!==l.undefined){let s=this._getOrReturnCtx(e);return d(s,{code:c.invalid_type,expected:l.void,received:s.parsedType}),p}return b(e.data)}};ie.create=r=>new ie({typeName:m.ZodVoid,...y(r)});var $=class r extends _{_parse(e){let{ctx:t,status:s}=this._processInputParams(e),a=this._def;if(t.parsedType!==l.array)return d(t,{code:c.invalid_type,expected:l.array,received:t.parsedType}),p;if(a.exactLength!==null){let o=t.data.length>a.exactLength.value,i=t.data.length<a.exactLength.value;(o||i)&&(d(t,{code:o?c.too_big:c.too_small,minimum:i?a.exactLength.value:void 0,maximum:o?a.exactLength.value:void 0,type:"array",inclusive:!0,exact:!0,message:a.exactLength.message}),s.dirty())}if(a.minLength!==null&&t.data.length<a.minLength.value&&(d(t,{code:c.too_small,minimum:a.minLength.value,type:"array",inclusive:!0,exact:!1,message:a.minLength.message}),s.dirty()),a.maxLength!==null&&t.data.length>a.maxLength.value&&(d(t,{code:c.too_big,maximum:a.maxLength.value,type:"array",inclusive:!0,exact:!1,message:a.maxLength.message}),s.dirty()),t.common.async)return Promise.all([...t.data].map((o,i)=>a.type._parseAsync(new O(t,o,t.path,i)))).then(o=>k.mergeArray(s,o));let n=[...t.data].map((o,i)=>a.type._parseSync(new O(t,o,t.path,i)));return k.mergeArray(s,n)}get element(){return this._def.type}min(e,t){return new r({...this._def,minLength:{value:e,message:h.toString(t)}})}max(e,t){return new r({...this._def,maxLength:{value:e,message:h.toString(t)}})}length(e,t){return new r({...this._def,exactLength:{value:e,message:h.toString(t)}})}nonempty(e){return this.min(1,e)}};$.create=(r,e)=>new $({type:r,minLength:null,maxLength:null,exactLength:null,typeName:m.ZodArray,...y(e)});function ae(r){if(r instanceof T){let e={};for(let t in r.shape){let s=r.shape[t];e[t]=S.create(ae(s))}return new T({...r._def,shape:()=>e})}else return r instanceof $?new $({...r._def,type:ae(r.element)}):r instanceof S?S.create(ae(r.unwrap())):r instanceof N?N.create(ae(r.unwrap())):r instanceof R?R.create(r.items.map(e=>ae(e))):r}var T=class r extends _{constructor(){super(...arguments),this._cached=null,this.nonstrict=this.passthrough,this.augment=this.extend}_getCached(){if(this._cached!==null)return this._cached;let e=this._def.shape(),t=v.objectKeys(e);return this._cached={shape:e,keys:t},this._cached}_parse(e){if(this._getType(e)!==l.object){let u=this._getOrReturnCtx(e);return d(u,{code:c.invalid_type,expected:l.object,received:u.parsedType}),p}let{status:s,ctx:a}=this._processInputParams(e),{shape:n,keys:o}=this._getCached(),i=[];if(!(this._def.catchall instanceof A&&this._def.unknownKeys==="strip"))for(let u in a.data)o.includes(u)||i.push(u);let f=[];for(let u of o){let g=n[u],x=a.data[u];f.push({key:{status:"valid",value:u},value:g._parse(new O(a,x,a.path,u)),alwaysSet:u in a.data})}if(this._def.catchall instanceof A){let u=this._def.unknownKeys;if(u==="passthrough")for(let g of i)f.push({key:{status:"valid",value:g},value:{status:"valid",value:a.data[g]}});else if(u==="strict")i.length>0&&(d(a,{code:c.unrecognized_keys,keys:i}),s.dirty());else if(u!=="strip")throw new Error("Internal ZodObject error: invalid unknownKeys value.")}else{let u=this._def.catchall;for(let g of i){let x=a.data[g];f.push({key:{status:"valid",value:g},value:u._parse(new O(a,x,a.path,g)),alwaysSet:g in a.data})}}return a.common.async?Promise.resolve().then(async()=>{let u=[];for(let g of f){let x=await g.key,pe=await g.value;u.push({key:x,value:pe,alwaysSet:g.alwaysSet})}return u}).then(u=>k.mergeObjectSync(s,u)):k.mergeObjectSync(s,f)}get shape(){return this._def.shape()}strict(e){return h.errToObj,new r({...this._def,unknownKeys:"strict",...e!==void 0?{errorMap:(t,s)=>{let a=this._def.errorMap?.(t,s).message??s.defaultError;return t.code==="unrecognized_keys"?{message:h.errToObj(e).message??a}:{message:a}}}:{}})}strip(){return new r({...this._def,unknownKeys:"strip"})}passthrough(){return new r({...this._def,unknownKeys:"passthrough"})}extend(e){return new r({...this._def,shape:()=>({...this._def.shape(),...e})})}merge(e){return new r({unknownKeys:e._def.unknownKeys,catchall:e._def.catchall,shape:()=>({...this._def.shape(),...e._def.shape()}),typeName:m.ZodObject})}setKey(e,t){return this.augment({[e]:t})}catchall(e){return new r({...this._def,catchall:e})}pick(e){let t={};for(let s of v.objectKeys(e))e[s]&&this.shape[s]&&(t[s]=this.shape[s]);return new r({...this._def,shape:()=>t})}omit(e){let t={};for(let s of v.objectKeys(this.shape))e[s]||(t[s]=this.shape[s]);return new r({...this._def,shape:()=>t})}deepPartial(){return ae(this)}partial(e){let t={};for(let s of v.objectKeys(this.shape)){let a=this.shape[s];e&&!e[s]?t[s]=a:t[s]=a.optional()}return new r({...this._def,shape:()=>t})}required(e){let t={};for(let s of v.objectKeys(this.shape))if(e&&!e[s])t[s]=this.shape[s];else{let n=this.shape[s];for(;n instanceof S;)n=n._def.innerType;t[s]=n}return new r({...this._def,shape:()=>t})}keyof(){return Ie(v.objectKeys(this.shape))}};T.create=(r,e)=>new T({shape:()=>r,unknownKeys:"strip",catchall:A.create(),typeName:m.ZodObject,...y(e)});T.strictCreate=(r,e)=>new T({shape:()=>r,unknownKeys:"strict",catchall:A.create(),typeName:m.ZodObject,...y(e)});T.lazycreate=(r,e)=>new T({shape:r,unknownKeys:"strip",catchall:A.create(),typeName:m.ZodObject,...y(e)});var J=class extends _{_parse(e){let{ctx:t}=this._processInputParams(e),s=this._def.options;function a(n){for(let i of n)if(i.result.status==="valid")return i.result;for(let i of n)if(i.result.status==="dirty")return t.common.issues.push(...i.ctx.common.issues),i.result;let o=n.map(i=>new w(i.ctx.common.issues));return d(t,{code:c.invalid_union,unionErrors:o}),p}if(t.common.async)return Promise.all(s.map(async n=>{let o={...t,common:{...t.common,issues:[]},parent:null};return{result:await n._parseAsync({data:t.data,path:t.path,parent:o}),ctx:o}})).then(a);{let n,o=[];for(let f of s){let u={...t,common:{...t.common,issues:[]},parent:null},g=f._parseSync({data:t.data,path:t.path,parent:u});if(g.status==="valid")return g;g.status==="dirty"&&!n&&(n={result:g,ctx:u}),u.common.issues.length&&o.push(u.common.issues)}if(n)return t.common.issues.push(...n.ctx.common.issues),n.result;let i=o.map(f=>new w(f));return d(t,{code:c.invalid_union,unionErrors:i}),p}}get options(){return this._def.options}};J.create=(r,e)=>new J({options:r,typeName:m.ZodUnion,...y(e)});var E=r=>r instanceof H?E(r.schema):r instanceof C?E(r.innerType()):r instanceof G?[r.value]:r instanceof Q?r.options:r instanceof X?v.objectValues(r.enum):r instanceof K?E(r._def.innerType):r instanceof W?[void 0]:r instanceof q?[null]:r instanceof S?[void 0,...E(r.unwrap())]:r instanceof N?[null,...E(r.unwrap())]:r instanceof fe||r instanceof te?E(r.unwrap()):r instanceof ee?E(r._def.innerType):[],_e=class r extends _{_parse(e){let{ctx:t}=this._processInputParams(e);if(t.parsedType!==l.object)return d(t,{code:c.invalid_type,expected:l.object,received:t.parsedType}),p;let s=this.discriminator,a=t.data[s],n=this.optionsMap.get(a);return n?t.common.async?n._parseAsync({data:t.data,path:t.path,parent:t}):n._parseSync({data:t.data,path:t.path,parent:t}):(d(t,{code:c.invalid_union_discriminator,options:Array.from(this.optionsMap.keys()),path:[s]}),p)}get discriminator(){return this._def.discriminator}get options(){return this._def.options}get optionsMap(){return this._def.optionsMap}static create(e,t,s){let a=new Map;for(let n of t){let o=E(n.shape[e]);if(!o.length)throw new Error(`A discriminator value for key \`${e}\` could not be extracted from all schema options`);for(let i of o){if(a.has(i))throw new Error(`Discriminator property ${String(e)} has duplicate value ${String(i)}`);a.set(i,n)}}return new r({typeName:m.ZodDiscriminatedUnion,discriminator:e,options:t,optionsMap:a,...y(s)})}};function we(r,e){let t=j(r),s=j(e);if(r===e)return{valid:!0,data:r};if(t===l.object&&s===l.object){let a=v.objectKeys(e),n=v.objectKeys(r).filter(i=>a.indexOf(i)!==-1),o={...r,...e};for(let i of n){let f=we(r[i],e[i]);if(!f.valid)return{valid:!1};o[i]=f.data}return{valid:!0,data:o}}else if(t===l.array&&s===l.array){if(r.length!==e.length)return{valid:!1};let a=[];for(let n=0;n<r.length;n++){let o=r[n],i=e[n],f=we(o,i);if(!f.valid)return{valid:!1};a.push(f.data)}return{valid:!0,data:a}}else return t===l.date&&s===l.date&&+r==+e?{valid:!0,data:r}:{valid:!1}}var Y=class extends _{_parse(e){let{status:t,ctx:s}=this._processInputParams(e),a=(n,o)=>{if(me(n)||me(o))return p;let i=we(n.value,o.value);return i.valid?((ye(n)||ye(o))&&t.dirty(),{status:t.value,value:i.data}):(d(s,{code:c.invalid_intersection_types}),p)};return s.common.async?Promise.all([this._def.left._parseAsync({data:s.data,path:s.path,parent:s}),this._def.right._parseAsync({data:s.data,path:s.path,parent:s})]).then(([n,o])=>a(n,o)):a(this._def.left._parseSync({data:s.data,path:s.path,parent:s}),this._def.right._parseSync({data:s.data,path:s.path,parent:s}))}};Y.create=(r,e,t)=>new Y({left:r,right:e,typeName:m.ZodIntersection,...y(t)});var R=class r extends _{_parse(e){let{status:t,ctx:s}=this._processInputParams(e);if(s.parsedType!==l.array)return d(s,{code:c.invalid_type,expected:l.array,received:s.parsedType}),p;if(s.data.length<this._def.items.length)return d(s,{code:c.too_small,minimum:this._def.items.length,inclusive:!0,exact:!1,type:"array"}),p;!this._def.rest&&s.data.length>this._def.items.length&&(d(s,{code:c.too_big,maximum:this._def.items.length,inclusive:!0,exact:!1,type:"array"}),t.dirty());let n=[...s.data].map((o,i)=>{let f=this._def.items[i]||this._def.rest;return f?f._parse(new O(s,o,s.path,i)):null}).filter(o=>!!o);return s.common.async?Promise.all(n).then(o=>k.mergeArray(t,o)):k.mergeArray(t,n)}get items(){return this._def.items}rest(e){return new r({...this._def,rest:e})}};R.create=(r,e)=>{if(!Array.isArray(r))throw new Error("You must pass an array of schemas to z.tuple([ ... ])");return new R({items:r,typeName:m.ZodTuple,rest:null,...y(e)})};var ge=class r extends _{get keySchema(){return this._def.keyType}get valueSchema(){return this._def.valueType}_parse(e){let{status:t,ctx:s}=this._processInputParams(e);if(s.parsedType!==l.object)return d(s,{code:c.invalid_type,expected:l.object,received:s.parsedType}),p;let a=[],n=this._def.keyType,o=this._def.valueType;for(let i in s.data)a.push({key:n._parse(new O(s,i,s.path,i)),value:o._parse(new O(s,s.data[i],s.path,i)),alwaysSet:i in s.data});return s.common.async?k.mergeObjectAsync(t,a):k.mergeObjectSync(t,a)}get element(){return this._def.valueType}static create(e,t,s){return t instanceof _?new r({keyType:e,valueType:t,typeName:m.ZodRecord,...y(s)}):new r({keyType:V.create(),valueType:e,typeName:m.ZodRecord,...y(t)})}},oe=class extends _{get keySchema(){return this._def.keyType}get valueSchema(){return this._def.valueType}_parse(e){let{status:t,ctx:s}=this._processInputParams(e);if(s.parsedType!==l.map)return d(s,{code:c.invalid_type,expected:l.map,received:s.parsedType}),p;let a=this._def.keyType,n=this._def.valueType,o=[...s.data.entries()].map(([i,f],u)=>({key:a._parse(new O(s,i,s.path,[u,"key"])),value:n._parse(new O(s,f,s.path,[u,"value"]))}));if(s.common.async){let i=new Map;return Promise.resolve().then(async()=>{for(let f of o){let u=await f.key,g=await f.value;if(u.status==="aborted"||g.status==="aborted")return p;(u.status==="dirty"||g.status==="dirty")&&t.dirty(),i.set(u.value,g.value)}return{status:t.value,value:i}})}else{let i=new Map;for(let f of o){let u=f.key,g=f.value;if(u.status==="aborted"||g.status==="aborted")return p;(u.status==="dirty"||g.status==="dirty")&&t.dirty(),i.set(u.value,g.value)}return{status:t.value,value:i}}}};oe.create=(r,e,t)=>new oe({valueType:e,keyType:r,typeName:m.ZodMap,...y(t)});var ce=class r extends _{_parse(e){let{status:t,ctx:s}=this._processInputParams(e);if(s.parsedType!==l.set)return d(s,{code:c.invalid_type,expected:l.set,received:s.parsedType}),p;let a=this._def;a.minSize!==null&&s.data.size<a.minSize.value&&(d(s,{code:c.too_small,minimum:a.minSize.value,type:"set",inclusive:!0,exact:!1,message:a.minSize.message}),t.dirty()),a.maxSize!==null&&s.data.size>a.maxSize.value&&(d(s,{code:c.too_big,maximum:a.maxSize.value,type:"set",inclusive:!0,exact:!1,message:a.maxSize.message}),t.dirty());let n=this._def.valueType;function o(f){let u=new Set;for(let g of f){if(g.status==="aborted")return p;g.status==="dirty"&&t.dirty(),u.add(g.value)}return{status:t.value,value:u}}let i=[...s.data.values()].map((f,u)=>n._parse(new O(s,f,s.path,u)));return s.common.async?Promise.all(i).then(f=>o(f)):o(i)}min(e,t){return new r({...this._def,minSize:{value:e,message:h.toString(t)}})}max(e,t){return new r({...this._def,maxSize:{value:e,message:h.toString(t)}})}size(e,t){return this.min(e,t).max(e,t)}nonempty(e){return this.min(1,e)}};ce.create=(r,e)=>new ce({valueType:r,minSize:null,maxSize:null,typeName:m.ZodSet,...y(e)});var ve=class r extends _{constructor(){super(...arguments),this.validate=this.implement}_parse(e){let{ctx:t}=this._processInputParams(e);if(t.parsedType!==l.function)return d(t,{code:c.invalid_type,expected:l.function,received:t.parsedType}),p;function s(i,f){return le({data:i,path:t.path,errorMaps:[t.common.contextualErrorMap,t.schemaErrorMap,re(),I].filter(u=>!!u),issueData:{code:c.invalid_arguments,argumentsError:f}})}function a(i,f){return le({data:i,path:t.path,errorMaps:[t.common.contextualErrorMap,t.schemaErrorMap,re(),I].filter(u=>!!u),issueData:{code:c.invalid_return_type,returnTypeError:f}})}let n={errorMap:t.common.contextualErrorMap},o=t.data;if(this._def.returns instanceof z){let i=this;return b(async function(...f){let u=new w([]),g=await i._def.args.parseAsync(f,n).catch(ue=>{throw u.addIssue(s(f,ue)),u}),x=await Reflect.apply(o,this,g);return await i._def.returns._def.type.parseAsync(x,n).catch(ue=>{throw u.addIssue(a(x,ue)),u})})}else{let i=this;return b(function(...f){let u=i._def.args.safeParse(f,n);if(!u.success)throw new w([s(f,u.error)]);let g=Reflect.apply(o,this,u.data),x=i._def.returns.safeParse(g,n);if(!x.success)throw new w([a(g,x.error)]);return x.data})}}parameters(){return this._def.args}returnType(){return this._def.returns}args(...e){return new r({...this._def,args:R.create(e).rest(Z.create())})}returns(e){return new r({...this._def,returns:e})}implement(e){return this.parse(e)}strictImplement(e){return this.parse(e)}static create(e,t,s){return new r({args:e||R.create([]).rest(Z.create()),returns:t||Z.create(),typeName:m.ZodFunction,...y(s)})}},H=class extends _{get schema(){return this._def.getter()}_parse(e){let{ctx:t}=this._processInputParams(e);return this._def.getter()._parse({data:t.data,path:t.path,parent:t})}};H.create=(r,e)=>new H({getter:r,typeName:m.ZodLazy,...y(e)});var G=class extends _{_parse(e){if(e.data!==this._def.value){let t=this._getOrReturnCtx(e);return d(t,{received:t.data,code:c.invalid_literal,expected:this._def.value}),p}return{status:"valid",value:e.data}}get value(){return this._def.value}};G.create=(r,e)=>new G({value:r,typeName:m.ZodLiteral,...y(e)});function Ie(r,e){return new Q({values:r,typeName:m.ZodEnum,...y(e)})}var Q=class r extends _{_parse(e){if(typeof e.data!="string"){let t=this._getOrReturnCtx(e),s=this._def.values;return d(t,{expected:v.joinValues(s),received:t.parsedType,code:c.invalid_type}),p}if(this._cache||(this._cache=new Set(this._def.values)),!this._cache.has(e.data)){let t=this._getOrReturnCtx(e),s=this._def.values;return d(t,{received:t.data,code:c.invalid_enum_value,options:s}),p}return b(e.data)}get options(){return this._def.values}get enum(){let e={};for(let t of this._def.values)e[t]=t;return e}get Values(){let e={};for(let t of this._def.values)e[t]=t;return e}get Enum(){let e={};for(let t of this._def.values)e[t]=t;return e}extract(e,t=this._def){return r.create(e,{...this._def,...t})}exclude(e,t=this._def){return r.create(this.options.filter(s=>!e.includes(s)),{...this._def,...t})}};Q.create=Ie;var X=class extends _{_parse(e){let t=v.getValidEnumValues(this._def.values),s=this._getOrReturnCtx(e);if(s.parsedType!==l.string&&s.parsedType!==l.number){let a=v.objectValues(t);return d(s,{expected:v.joinValues(a),received:s.parsedType,code:c.invalid_type}),p}if(this._cache||(this._cache=new Set(v.getValidEnumValues(this._def.values))),!this._cache.has(e.data)){let a=v.objectValues(t);return d(s,{received:s.data,code:c.invalid_enum_value,options:a}),p}return b(e.data)}get enum(){return this._def.values}};X.create=(r,e)=>new X({values:r,typeName:m.ZodNativeEnum,...y(e)});var z=class extends _{unwrap(){return this._def.type}_parse(e){let{ctx:t}=this._processInputParams(e);if(t.parsedType!==l.promise&&t.common.async===!1)return d(t,{code:c.invalid_type,expected:l.promise,received:t.parsedType}),p;let s=t.parsedType===l.promise?t.data:Promise.resolve(t.data);return b(s.then(a=>this._def.type.parseAsync(a,{path:t.path,errorMap:t.common.contextualErrorMap})))}};z.create=(r,e)=>new z({type:r,typeName:m.ZodPromise,...y(e)});var C=class extends _{innerType(){return this._def.schema}sourceType(){return this._def.schema._def.typeName===m.ZodEffects?this._def.schema.sourceType():this._def.schema}_parse(e){let{status:t,ctx:s}=this._processInputParams(e),a=this._def.effect||null,n={addIssue:o=>{d(s,o),o.fatal?t.abort():t.dirty()},get path(){return s.path}};if(n.addIssue=n.addIssue.bind(n),a.type==="preprocess"){let o=a.transform(s.data,n);if(s.common.async)return Promise.resolve(o).then(async i=>{if(t.value==="aborted")return p;let f=await this._def.schema._parseAsync({data:i,path:s.path,parent:s});return f.status==="aborted"?p:f.status==="dirty"?L(f.value):t.value==="dirty"?L(f.value):f});{if(t.value==="aborted")return p;let i=this._def.schema._parseSync({data:o,path:s.path,parent:s});return i.status==="aborted"?p:i.status==="dirty"?L(i.value):t.value==="dirty"?L(i.value):i}}if(a.type==="refinement"){let o=i=>{let f=a.refinement(i,n);if(s.common.async)return Promise.resolve(f);if(f instanceof Promise)throw new Error("Async refinement encountered during synchronous parse operation. Use .parseAsync instead.");return i};if(s.common.async===!1){let i=this._def.schema._parseSync({data:s.data,path:s.path,parent:s});return i.status==="aborted"?p:(i.status==="dirty"&&t.dirty(),o(i.value),{status:t.value,value:i.value})}else return this._def.schema._parseAsync({data:s.data,path:s.path,parent:s}).then(i=>i.status==="aborted"?p:(i.status==="dirty"&&t.dirty(),o(i.value).then(()=>({status:t.value,value:i.value}))))}if(a.type==="transform")if(s.common.async===!1){let o=this._def.schema._parseSync({data:s.data,path:s.path,parent:s});if(!M(o))return p;let i=a.transform(o.value,n);if(i instanceof Promise)throw new Error("Asynchronous transform encountered during synchronous parse operation. Use .parseAsync instead.");return{status:t.value,value:i}}else return this._def.schema._parseAsync({data:s.data,path:s.path,parent:s}).then(o=>M(o)?Promise.resolve(a.transform(o.value,n)).then(i=>({status:t.value,value:i})):p);v.assertNever(a)}};C.create=(r,e,t)=>new C({schema:r,typeName:m.ZodEffects,effect:e,...y(t)});C.createWithPreprocess=(r,e,t)=>new C({schema:e,effect:{type:"preprocess",transform:r},typeName:m.ZodEffects,...y(t)});var S=class extends _{_parse(e){return this._getType(e)===l.undefined?b(void 0):this._def.innerType._parse(e)}unwrap(){return this._def.innerType}};S.create=(r,e)=>new S({innerType:r,typeName:m.ZodOptional,...y(e)});var N=class extends _{_parse(e){return this._getType(e)===l.null?b(null):this._def.innerType._parse(e)}unwrap(){return this._def.innerType}};N.create=(r,e)=>new N({innerType:r,typeName:m.ZodNullable,...y(e)});var K=class extends _{_parse(e){let{ctx:t}=this._processInputParams(e),s=t.data;return t.parsedType===l.undefined&&(s=this._def.defaultValue()),this._def.innerType._parse({data:s,path:t.path,parent:t})}removeDefault(){return this._def.innerType}};K.create=(r,e)=>new K({innerType:r,typeName:m.ZodDefault,defaultValue:typeof e.default=="function"?e.default:()=>e.default,...y(e)});var ee=class extends _{_parse(e){let{ctx:t}=this._processInputParams(e),s={...t,common:{...t.common,issues:[]}},a=this._def.innerType._parse({data:s.data,path:s.path,parent:{...s}});return se(a)?a.then(n=>({status:"valid",value:n.status==="valid"?n.value:this._def.catchValue({get error(){return new w(s.common.issues)},input:s.data})})):{status:"valid",value:a.status==="valid"?a.value:this._def.catchValue({get error(){return new w(s.common.issues)},input:s.data})}}removeCatch(){return this._def.innerType}};ee.create=(r,e)=>new ee({innerType:r,typeName:m.ZodCatch,catchValue:typeof e.catch=="function"?e.catch:()=>e.catch,...y(e)});var de=class extends _{_parse(e){if(this._getType(e)!==l.nan){let s=this._getOrReturnCtx(e);return d(s,{code:c.invalid_type,expected:l.nan,received:s.parsedType}),p}return{status:"valid",value:e.data}}};de.create=r=>new de({typeName:m.ZodNaN,...y(r)});var ut=Symbol("zod_brand"),fe=class extends _{_parse(e){let{ctx:t}=this._processInputParams(e),s=t.data;return this._def.type._parse({data:s,path:t.path,parent:t})}unwrap(){return this._def.type}},he=class r extends _{_parse(e){let{status:t,ctx:s}=this._processInputParams(e);if(s.common.async)return(async()=>{let n=await this._def.in._parseAsync({data:s.data,path:s.path,parent:s});return n.status==="aborted"?p:n.status==="dirty"?(t.dirty(),L(n.value)):this._def.out._parseAsync({data:n.value,path:s.path,parent:s})})();{let a=this._def.in._parseSync({data:s.data,path:s.path,parent:s});return a.status==="aborted"?p:a.status==="dirty"?(t.dirty(),{status:"dirty",value:a.value}):this._def.out._parseSync({data:a.value,path:s.path,parent:s})}}static create(e,t){return new r({in:e,out:t,typeName:m.ZodPipeline})}},te=class extends _{_parse(e){let t=this._def.innerType._parse(e),s=a=>(M(a)&&(a.value=Object.freeze(a.value)),a);return se(t)?t.then(a=>s(a)):s(t)}unwrap(){return this._def.innerType}};te.create=(r,e)=>new te({innerType:r,typeName:m.ZodReadonly,...y(e)});function Ae(r,e){let t=typeof r=="function"?r(e):typeof r=="string"?{message:r}:r;return typeof t=="string"?{message:t}:t}function Ee(r,e={},t){return r?P.create().superRefine((s,a)=>{let n=r(s);if(n instanceof Promise)return n.then(o=>{if(!o){let i=Ae(e,s),f=i.fatal??t??!0;a.addIssue({code:"custom",...i,fatal:f})}});if(!n){let o=Ae(e,s),i=o.fatal??t??!0;a.addIssue({code:"custom",...o,fatal:i})}}):P.create()}var lt={object:T.lazycreate},m;(function(r){r.ZodString="ZodString",r.ZodNumber="ZodNumber",r.ZodNaN="ZodNaN",r.ZodBigInt="ZodBigInt",r.ZodBoolean="ZodBoolean",r.ZodDate="ZodDate",r.ZodSymbol="ZodSymbol",r.ZodUndefined="ZodUndefined",r.ZodNull="ZodNull",r.ZodAny="ZodAny",r.ZodUnknown="ZodUnknown",r.ZodNever="ZodNever",r.ZodVoid="ZodVoid",r.ZodArray="ZodArray",r.ZodObject="ZodObject",r.ZodUnion="ZodUnion",r.ZodDiscriminatedUnion="ZodDiscriminatedUnion",r.ZodIntersection="ZodIntersection",r.ZodTuple="ZodTuple",r.ZodRecord="ZodRecord",r.ZodMap="ZodMap",r.ZodSet="ZodSet",r.ZodFunction="ZodFunction",r.ZodLazy="ZodLazy",r.ZodLiteral="ZodLiteral",r.ZodEnum="ZodEnum",r.ZodEffects="ZodEffects",r.ZodNativeEnum="ZodNativeEnum",r.ZodOptional="ZodOptional",r.ZodNullable="ZodNullable",r.ZodDefault="ZodDefault",r.ZodCatch="ZodCatch",r.ZodPromise="ZodPromise",r.ZodBranded="ZodBranded",r.ZodPipeline="ZodPipeline",r.ZodReadonly="ZodReadonly"})(m||(m={}));var ft=(r,e={message:`Input not instance of ${r.name}`})=>Ee(t=>t instanceof r,e),Ze=V.create,$e=D.create,ht=de.create,pt=U.create,Me=F.create,mt=B.create,yt=ne.create,_t=W.create,gt=q.create,vt=P.create,xt=Z.create,kt=A.create,bt=ie.create,wt=$.create,Tt=T.create,St=T.strictCreate,Ot=J.create,Ct=_e.create,At=Y.create,jt=R.create,Rt=ge.create,Nt=oe.create,It=ce.create,Et=ve.create,Zt=H.create,$t=G.create,Mt=Q.create,Vt=X.create,Pt=z.create,zt=C.create,Lt=S.create,Dt=N.create,Ut=C.createWithPreprocess,Ft=he.create,Bt=()=>Ze().optional(),Wt=()=>$e().optional(),qt=()=>Me().optional(),Jt={string:(r=>V.create({...r,coerce:!0})),number:(r=>D.create({...r,coerce:!0})),boolean:(r=>F.create({...r,coerce:!0})),bigint:(r=>U.create({...r,coerce:!0})),date:(r=>B.create({...r,coerce:!0}))};var Yt=p;window.__LingshuStateLibs=Object.freeze({createStore:Se,z:xe});})();
+
+  </script>
+<!-- #endregion 第三方·Zustand 与 Zod -->
 <!-- #region 主工作台 -->
   <script>    const DEFAULT_CONVERSATION_SANDBOX = "workspace-write";
     function debugWarn(scope, error) {
@@ -23465,15 +23520,33 @@ canvas{width:100%;display:block}
     function readLogState() {
       try {
         const inner = embeddedDocument("logToolFrame")?.getElementById("logViewerFrame")?.contentWindow;
-        if (typeof inner?.__lingshuLogViewerGetStats === "function") {
-          return inner.__lingshuLogViewerGetStats();
-        }
+        const stats = typeof inner?.__lingshuLogViewerGetStats === "function"
+          ? inner.__lingshuLogViewerGetStats()
+          : null;
         const text = typeof inner?.__lingshuLogViewerGetText === "function"
           ? String(inner.__lingshuLogViewerGetText() || "")
           : "";
-        return { loaded: Boolean(text), chars: text.length };
+        const doc = inner?.document;
+        const tabs = [...(doc?.querySelectorAll("#tabs .tab") || [])].map((tab) => ({
+          name: String(tab.querySelector(".tn")?.textContent || tab.getAttribute("title") || "").trim(),
+          active: tab.classList.contains("on")
+        }));
+        let currentLine = null;
+        try {
+          currentLine = Number(inner?.ace?.edit("ed")?.getCursorPosition?.().row || 0) + 1;
+        } catch (error) {
+          currentLine = null;
+        }
+        return {
+          loaded: Boolean(stats?.loaded || text),
+          chars: Number(stats?.chars || text.length || 0),
+          lines: Number(stats?.lines || 0),
+          tabs,
+          activeTab: tabs.find((tab) => tab.active)?.name || "",
+          currentLine
+        };
       } catch (error) {
-        return { loaded: false, chars: 0 };
+        return { loaded: false, chars: 0, lines: 0, tabs: [], activeTab: "", currentLine: null };
       }
     }
 
@@ -23489,9 +23562,180 @@ canvas{width:100%;display:block}
       };
     }
 
+    const { createStore, z } = window.__LingshuStateLibs;
+    const WORKBENCH_STATE_VERSION = 1;
     const WORKBENCH_CONTEXT_CACHE_MS = 2500;
     let workbenchContextCache = null;
     let workbenchContextRequest = null;
+
+    const WorkbenchModuleStateSchema = z.object({
+      status: z.enum(["idle", "loading", "ready", "error"]),
+      updatedAt: z.string(),
+      error: z.string(),
+      data: z.unknown().nullable()
+    });
+    const WorkbenchContextSchema = z.object({
+      capturedAt: z.string().min(1),
+      activeView: z.string().min(1),
+      adb: z.object({
+        mode: z.string(),
+        bridgeReady: z.boolean(),
+        connected: z.boolean(),
+        running: z.boolean(),
+        devices: z.array(z.object({}).passthrough())
+      }).passthrough().nullable().optional(),
+      code: z.object({}).passthrough().nullable().optional(),
+      media: z.object({}).passthrough().nullable().optional(),
+      flash: z.object({}).passthrough().nullable().optional(),
+      serial: z.object({}).passthrough().nullable().optional(),
+      logs: z.object({}).passthrough().nullable().optional(),
+      jira: z.object({}).passthrough().nullable().optional(),
+      skills: z.object({}).passthrough().nullable().optional()
+    }).passthrough();
+    const WorkbenchStoreStateSchema = z.object({
+      schemaVersion: z.literal(WORKBENCH_STATE_VERSION),
+      capturedAt: z.string(),
+      activeView: z.string(),
+      modules: z.object({
+        runtime: WorkbenchModuleStateSchema,
+        adb: WorkbenchModuleStateSchema,
+        serial: WorkbenchModuleStateSchema,
+        logs: WorkbenchModuleStateSchema,
+        code: WorkbenchModuleStateSchema,
+        media: WorkbenchModuleStateSchema,
+        jira: WorkbenchModuleStateSchema,
+        skills: WorkbenchModuleStateSchema,
+        flash: WorkbenchModuleStateSchema
+      })
+    });
+    const WorkbenchStateSelectionSchema = z.object({
+      schemaVersion: z.literal(WORKBENCH_STATE_VERSION),
+      capturedAt: z.string(),
+      activeView: z.string(),
+      modules: z.record(WorkbenchModuleStateSchema)
+    }).passthrough();
+    const WORKBENCH_MODULE_NAMES = [
+      "runtime", "adb", "serial", "logs", "code", "media", "jira", "skills", "flash"
+    ];
+    const workbenchStateStore = createStore(() => WorkbenchStoreStateSchema.parse({
+      schemaVersion: WORKBENCH_STATE_VERSION,
+      capturedAt: "",
+      activeView: "chat",
+      modules: Object.fromEntries(WORKBENCH_MODULE_NAMES.map((name) => [name, {
+        status: "idle",
+        updatedAt: "",
+        error: "",
+        data: null
+      }]))
+    }));
+
+    function workbenchValidationError(error) {
+      return error?.issues?.map((issue) => `${issue.path.join(".") || "state"}: ${issue.message}`).join("; ") || String(error || "");
+    }
+
+    function publishWorkbenchContext(context) {
+      const validation = WorkbenchContextSchema.safeParse(context);
+      const source = validation.success ? validation.data : context;
+      const capturedAt = String(source?.capturedAt || new Date().toISOString());
+      const modules = {};
+      WORKBENCH_MODULE_NAMES.filter((name) => name !== "runtime").forEach((name) => {
+        const data = source?.[name] ?? null;
+        modules[name] = {
+          status: data == null ? "idle" : "ready",
+          updatedAt: capturedAt,
+          error: "",
+          data
+        };
+      });
+      modules.runtime = {
+        status: validation.success ? "ready" : "error",
+        updatedAt: capturedAt,
+        error: validation.success ? "" : workbenchValidationError(validation.error),
+        data: {
+          schemaVersion: WORKBENCH_STATE_VERSION,
+          moduleNames: WORKBENCH_MODULE_NAMES
+        }
+      };
+      const next = WorkbenchStoreStateSchema.parse({
+        schemaVersion: WORKBENCH_STATE_VERSION,
+        capturedAt,
+        activeView: String(source?.activeView || "chat"),
+        modules
+      });
+      workbenchStateStore.setState(next, true);
+      return next;
+    }
+
+    function setWorkbenchModule(name, data, options = {}) {
+      if (!WORKBENCH_MODULE_NAMES.includes(name)) throw new Error(`未知工作台状态模块：${name}`);
+      const current = workbenchStateStore.getState();
+      const error = String(options.error || "");
+      const status = options.status || (error ? "error" : data == null ? "idle" : "ready");
+      const next = WorkbenchStoreStateSchema.parse({
+        ...current,
+        modules: {
+          ...current.modules,
+          [name]: {
+            status,
+            updatedAt: String(options.updatedAt || new Date().toISOString()),
+            error,
+            data: data ?? null
+          }
+        }
+      });
+      workbenchStateStore.setState(next, true);
+      return next.modules[name];
+    }
+
+    function selectWorkbenchState(moduleNames) {
+      const state = workbenchStateStore.getState();
+      const requested = Array.isArray(moduleNames) && moduleNames.length
+        ? moduleNames.filter((name) => WORKBENCH_MODULE_NAMES.includes(name))
+        : WORKBENCH_MODULE_NAMES;
+      return WorkbenchStateSelectionSchema.parse({
+        ...state,
+        modules: Object.fromEntries(requested.map((name) => [name, state.modules[name]]))
+      });
+    }
+
+    async function getWorkbenchState(options = {}) {
+      if (options.refresh) {
+        workbenchContextCache = null;
+        await collectWorkbenchContext();
+      }
+      return selectWorkbenchState(options.modules);
+    }
+
+    async function refreshWorkbenchState(options = {}) {
+      return getWorkbenchState({ ...options, refresh: true });
+    }
+
+    function subscribeWorkbenchState(callback) {
+      if (typeof callback !== "function") throw new Error("状态订阅回调必须是函数");
+      return workbenchStateStore.subscribe((state, previousState) => {
+        callback(state, previousState);
+      });
+    }
+
+    async function getBugContext(options = {}) {
+      const state = await getWorkbenchState({
+        ...options,
+        refresh: options.refresh !== false,
+        modules: ["adb", "serial", "logs", "code", "media", "jira", "flash"]
+      });
+      return {
+        ...state,
+        source: "lingshu-workbench-state",
+        priority: ["logs", "code", "adb", "media", "serial", "jira", "flash"]
+      };
+    }
+
+    window.__lingshuWorkbenchStore = workbenchStateStore;
+    window.__lingshuSetWorkbenchModule = setWorkbenchModule;
+    window.__lingshuGetWorkbenchState = getWorkbenchState;
+    window.__lingshuRefreshWorkbenchState = refreshWorkbenchState;
+    window.__lingshuSubscribeWorkbenchState = subscribeWorkbenchState;
+    window.__lingshuGetBugContext = getBugContext;
 
     async function collectWorkbenchContext() {
       if (workbenchContextCache && Date.now() < workbenchContextCache.expiresAt) {
@@ -23516,6 +23760,7 @@ canvas{width:100%;display:block}
           jira: readJiraState(),
           skills: readSkillsState()
         };
+        publishWorkbenchContext(context);
         workbenchContextCache = {
           context,
           expiresAt: Date.now() + WORKBENCH_CONTEXT_CACHE_MS
@@ -30929,6 +31174,40 @@ ${toolSource}
           input.value = originalValue;
           api.saveComposerDraft(originalValue);
           api.updateInput();
+        }
+      });
+
+      test("T56", "中央状态表支持快照、订阅和 Bug 上下文", async () => {
+        try {
+          const state = await window.__lingshuRefreshWorkbenchState();
+          if (state.schemaVersion !== 1) throw new Error(`状态版本错误：${state.schemaVersion}`);
+          const expectedModules = ["runtime", "adb", "serial", "logs", "code", "media", "jira", "skills", "flash"];
+          if (expectedModules.some((name) => !state.modules[name])) {
+            throw new Error("工作台状态模块不完整");
+          }
+          const logData = state.modules.logs.data || {};
+          for (const key of ["loaded", "chars", "lines", "tabs", "activeTab", "currentLine"]) {
+            if (!(key in logData)) throw new Error(`日志状态缺少字段：${key}`);
+          }
+          let notifications = 0;
+          const unsubscribe = window.__lingshuSubscribeWorkbenchState(() => notifications += 1);
+          window.__lingshuSetWorkbenchModule("runtime", { source: "self-test" }, { updatedAt: new Date().toISOString() });
+          unsubscribe();
+          if (notifications !== 1) throw new Error(`订阅通知次数错误：${notifications}`);
+          let rejected = false;
+          try {
+            window.__lingshuSetWorkbenchModule("unknown", {});
+          } catch (error) {
+            rejected = true;
+          }
+          if (!rejected) throw new Error("未知状态模块没有被拒绝");
+          const bugContext = await window.__lingshuGetBugContext();
+          if (bugContext.source !== "lingshu-workbench-state" || !bugContext.modules.logs) {
+            throw new Error("Bug 上下文没有优先返回日志状态");
+          }
+          return "9 个状态模块 / 订阅通知 / 非法模块拒绝 / Bug 上下文正常";
+        } finally {
+          await window.__lingshuRefreshWorkbenchState();
         }
       });
 
