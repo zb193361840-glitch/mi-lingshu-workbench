@@ -13903,6 +13903,7 @@ canvas{width:100%;display:block}
     dev: null, epIn: 0, epOut: 0, iface: 0,
     conn: false, busy: false, authTry: 0, ready: false, running: false, active: 0,
     shellMode: false, shellName: 'device', shellPwd: '/', unlockPending: false, taskBusy: false, usbCommandResolve: null,
+    lastCommandOutput: '', lastCommandPermissionDenied: false, rootRecoveryBusy: false,
     captures: {
       log: { status: 'idle', path: '', error: '' },
       trace: { status: 'idle', path: '', error: '' },
@@ -14222,6 +14223,21 @@ canvas{width:100%;display:block}
     return /^\s*adb(?:\.exe)?\s+disconnect(?:\s|$)/i.test(String(command || ''));
   }
 
+  var ADB_ROOT_RECOVERY_DELAY_MS = 1000;
+
+  function isAdbPermissionFailure(output) {
+    var text = String(output || '');
+    return /\bSecurityException\b|\bpermission denied\b|\bnot permitted\b|\boperation not permitted\b|\bdoes not have access\b|\bmust be root\b|\brequires root\b|\bonly root\b/i.test(text);
+  }
+
+  function shouldAutoRootAfterPermission(command, output) {
+    var cmd = String(command || '').trim();
+    if (!cmd || !isAdbPermissionFailure(output)) return false;
+    if (/^\s*(?:adb(?:\.exe)?\s+)?root\s*$/i.test(cmd)) return false;
+    if (/^\s*fastboot(?:\.exe)?(?:\s|$)/i.test(cmd)) return false;
+    return true;
+  }
+
   async function bridgeShellRequest(id, payload, signal, confirmed) {
     async function request(confirmed) {
       return fetch(BRIDGE + '/shell', {
@@ -14256,13 +14272,87 @@ canvas{width:100%;display:block}
   }
 
   async function bridgeLoggedCommand(cmd, serial, confirmed) {
-    var output = await bridgeRawCommand(cmd, serial, confirmed);
+    var output = '';
+    try {
+      output = await bridgeRawCommand(cmd, serial, confirmed);
+    } catch (e) {
+      output = String((e && e.message) || e);
+      if (!shouldAutoRootAfterPermission(cmd, output)) throw e;
+    }
     if (output.trim()) {
       var lines = output.trim().split('\n');
       adbLine('rx', isLsListCommand(cmd) ? formatLsColumns(lines, adbOutputWidth()) : output.trim());
     }
     else adbSys('命令完成（无输出）');
+    if (shouldAutoRootAfterPermission(cmd, output)) {
+      await recoverAdbPermissionByRoot(serial);
+      setAdbShellMode(false);
+      adbLine('tx', cmd);
+      output = await bridgeRawCommand(cmd, BR.serial || serial, confirmed, false);
+      if (output.trim()) adbLine('rx', output.trim());
+      else adbSys('权限已恢复，原命令执行完成（无输出）');
+    }
     return output;
+  }
+
+  async function recoverAdbPermissionByRoot(serial) {
+    var targetSerial = serial || BR.serial || '';
+    if (!targetSerial) throw new Error('检测到权限不足，但未选择设备，无法自动 adb root');
+    if (A.rootRecoveryBusy) throw new Error('adb root 权限恢复正在执行');
+    A.rootRecoveryBusy = true;
+    adbAutoConnectPaused = false;
+    adbSys('检测到 ADB 权限不足，自动执行 adb root');
+    adbLine('tx', 'adb root');
+    try {
+      var rootOutput = '';
+      try {
+        rootOutput = await bridgeRawCommand('adb root', targetSerial, true, false);
+      } catch (e) {
+        rootOutput = String((e && e.message) || e);
+        adbSys('adb root 返回异常，继续等待设备重连：' + rootOutput);
+      }
+      if (rootOutput.trim()) adbLine('rx', rootOutput.trim());
+      if (/cannot run as root|production builds|not permitted/i.test(rootOutput)) {
+        throw new Error('设备不允许 adb root：' + rootOutput.trim());
+      }
+
+      A.conn = false;
+      A.ready = false;
+      setAdbShellMode(false);
+      adbSetState('busy', 'adb root 后重连中…');
+      adbSys('adb root 已执行，' + (ADB_ROOT_RECOVERY_DELAY_MS / 1000) + ' 秒后自动重连');
+      await sleep(ADB_ROOT_RECOVERY_DELAY_MS);
+
+      var deadline = Date.now() + 10000;
+      while (Date.now() < deadline) {
+        var bridgeReady = await bridgePing(true);
+        var device = null;
+        for (var index = 0; index < BR.devices.length; index++) {
+          if (BR.devices[index].serial === targetSerial && BR.devices[index].state === 'device') {
+            device = BR.devices[index];
+            break;
+          }
+        }
+        if (bridgeReady && device) {
+          BR.serial = targetSerial;
+          saveAdbBridgeSerial(targetSerial);
+          A.conn = true;
+          A.ready = true;
+          adbSetState('open', '桥接 · ' + (device.model || device.serial));
+          adbSys('adb root 后设备已重连，自动重试原命令');
+          return true;
+        }
+        await sleep(250);
+      }
+      throw new Error('adb root 后 10 秒内未重新检测到设备');
+    } catch (e) {
+      A.lastError = String((e && e.message) || e);
+      adbSetState(A.conn && A.ready ? 'open' : 'idle',
+        A.conn && A.ready ? '桥接 · ' + targetSerial : 'adb root 恢复失败');
+      throw e;
+    } finally {
+      A.rootRecoveryBusy = false;
+    }
   }
 
   function artifactStamp() {
@@ -15241,7 +15331,7 @@ canvas{width:100%;display:block}
         var leavingShell = A.shellMode && /^\s*(?:exit|quit|logout)\s*$/i.test(command);
         if (enteringShell) setAdbShellMode(true);
         if (leavingShell) setAdbShellMode(false);
-        var completed = await bridgeShellRun(command, commandDisplay);
+        var completed = await bridgeShellRunWithPermissionRecovery(command, commandDisplay);
         if (!completed) break;
       }
       adbSetRunning(false);
@@ -15703,7 +15793,7 @@ canvas{width:100%;display:block}
 
   if (!isLogOnlyRuntime) {
     setInterval(function () {
-      if (A.mode !== 'bridge' || A.unlockPending || document.hidden) return;
+      if (A.mode !== 'bridge' || A.unlockPending || A.rootRecoveryBusy || document.hidden) return;
       checkAdbDevicePresence(false);
     }, 3000);
 
@@ -15845,6 +15935,8 @@ canvas{width:100%;display:block}
 
   async function bridgeShellRun(cmd, commandDisplay, options) {
     options = options || {};
+    A.lastCommandOutput = '';
+    A.lastCommandPermissionDenied = false;
     if (!options.silent) {
       if (A.shellMode || commandDisplay !== cmd) adbLine('cmd', commandDisplay);
       else adbLine('tx', cmd);
@@ -15857,6 +15949,7 @@ canvas{width:100%;display:block}
     var dec = new TextDecoder('utf-8');
     var pending = '';
     var outputLines = [];
+    var capturedOutput = '';
     var formatListOutput = isLsListCommand(cmd);
 
     function flushBridgeOutput() {
@@ -15872,6 +15965,8 @@ canvas{width:100%;display:block}
         A.shellPwd = pwdMatch[1] || '/';
         updateAdbPrompt();
       } else {
+        capturedOutput += line + '\n';
+        if (isAdbPermissionFailure(capturedOutput)) A.lastCommandPermissionDenied = true;
         outputLines.push(line);
       }
     }
@@ -15929,13 +16024,36 @@ canvas{width:100%;display:block}
           headers: { 'X-ADB-Bridge-Token': window.__ADB_BRIDGE_TOKEN__ || '' }
         }).catch(function () {});
       } else {
+        var errorText = String((e && e.message) || e);
+        if (isAdbPermissionFailure(errorText)) {
+          A.lastCommandOutput = errorText;
+          A.lastCommandPermissionDenied = true;
+        }
         adbSys('执行失败：' + ((e && e.message) || e));
       }
       return false;
     } finally {
       flushBridgeOutput();
+      A.lastCommandOutput = capturedOutput;
       if (BR.ctrl === ctrl) BR.ctrl = null;
     }
+  }
+
+  async function bridgeShellRunWithPermissionRecovery(cmd, commandDisplay, options) {
+    var completed = await bridgeShellRun(cmd, commandDisplay, options);
+    if (!A.lastCommandPermissionDenied || !shouldAutoRootAfterPermission(cmd, A.lastCommandOutput)) {
+      return completed;
+    }
+    try {
+      await recoverAdbPermissionByRoot(BR.serial || '');
+    } catch (e) {
+      adbSys('权限恢复失败：' + ((e && e.message) || e));
+      return false;
+    }
+    setAdbShellMode(false);
+    var retryDisplay = cmd;
+    adbSys('Root 权限已恢复，自动重试原命令');
+    return bridgeShellRun(cmd, retryDisplay, options);
   }
 
   function adbInputTextCommand(value) {
@@ -15953,7 +16071,7 @@ canvas{width:100%;display:block}
     setAdbShellMode(false);
     adbSetRunning(true);
     try {
-      var completed = await bridgeShellRun(command, commandDisplay);
+      var completed = await bridgeShellRunWithPermissionRecovery(command, commandDisplay);
       if (completed) adbSys(successText);
     } finally {
       adbSetRunning(false);
@@ -18635,6 +18753,13 @@ canvas{width:100%;display:block}
     normalizePlayUri: normalizePlayUri,
     parseAdbMovieList: parseAdbMovieList,
     resolveAdbPlaybackUri: resolveAdbPlaybackUri
+  };
+
+  window.__lingshuAdbPermissionApi = {
+    isPermissionFailure: isAdbPermissionFailure,
+    shouldRecover: shouldAutoRootAfterPermission,
+    recoveryDelayMs: ADB_ROOT_RECOVERY_DELAY_MS,
+    recover: recoverAdbPermissionByRoot
   };
 
   window.__lingshuSerialUbootApi = {
@@ -31208,6 +31333,42 @@ ${toolSource}
           return "9 个状态模块 / 订阅通知 / 非法模块拒绝 / Bug 上下文正常";
         } finally {
           await window.__lingshuRefreshWorkbenchState();
+        }
+      });
+
+      test("T58", "ADB 权限拒绝自动执行 Root 并在 1 秒后重连重试", async () => {
+        const api = selfTestApi();
+        const previous = api.activePage();
+        try {
+          api.switchPage(api.PageKind.Adb, { persist: false, force: true });
+          const toolWindow = document.getElementById("deviceToolFrame")?.contentWindow;
+          const permissionApi = toolWindow?.__lingshuAdbPermissionApi;
+          if (!permissionApi) throw new Error("ADB 权限恢复契约缺失");
+          const securityException = "java.lang.SecurityException: Uid 2000 does not have access to connect-network wifi command";
+          if (!permissionApi.isPermissionFailure(securityException) ||
+              !permissionApi.isPermissionFailure("Permission denied") ||
+              permissionApi.isPermissionFailure("Connection initiated") ||
+              permissionApi.isPermissionFailure("Wifi is connected to \"MI_254B\"")) {
+            throw new Error("ADB 权限拒绝识别不准确");
+          }
+          const wifiCommand = "adb shell cmd wifi connect-network 'MI_254B' 'wpa2' 'mi254,666'";
+          if (!permissionApi.shouldRecover(wifiCommand, securityException) ||
+              !permissionApi.shouldRecover("adb shell ls /data", "Permission denied")) {
+            throw new Error("普通 ADB 命令没有进入自动 Root 恢复");
+          }
+          if (permissionApi.shouldRecover("adb root", "Permission denied") ||
+              permissionApi.shouldRecover("fastboot flashing unlock", "Permission denied")) {
+            throw new Error("Root 或 Fastboot 命令被错误纳入自动恢复");
+          }
+          if (permissionApi.recoveryDelayMs !== 1000) {
+            throw new Error(`自动 Root 后的重连延迟不是 1 秒：${permissionApi.recoveryDelayMs}`);
+          }
+          if (typeof permissionApi.recover !== "function") {
+            throw new Error("自动 Root 重连函数缺失");
+          }
+          return "权限拒绝识别准确，自动 Root 后延迟 1000ms 重连，原命令只重试一次";
+        } finally {
+          api.switchPage(previous, { persist: false, force: true });
         }
       });
 
