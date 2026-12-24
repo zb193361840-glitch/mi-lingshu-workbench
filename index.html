@@ -11513,6 +11513,36 @@ canvas{width:100%;display:block}
     }
     return "";
   }
+
+  function localStageName(file){
+    var safeName=String(file&&file.name||"media").replace(/[^A-Za-z0-9._-]/g,"_").slice(-120)||"media";
+    return "stage-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8)+"-"+safeName;
+  }
+  function localChunkBase64(buffer){
+    var bytes=new Uint8Array(buffer), chunks=[];
+    for(var offset=0;offset<bytes.length;offset+=0x8000){
+      chunks.push(String.fromCharCode.apply(null,bytes.subarray(offset,Math.min(offset+0x8000,bytes.length))));
+    }
+    return btoa(chunks.join(""));
+  }
+  async function stageDroppedMediaFile(file){
+    if(!file||!MEDIA_BRIDGE_TOKEN||Number(file.size||0)>512*1024*1024) return "";
+    var name=localStageName(file), chunkBytes=192*1024, path="";
+    for(var offset=0;offset<Number(file.size||0);offset+=chunkBytes){
+      var buffer=await file.slice(offset,Math.min(offset+chunkBytes,Number(file.size||0))).arrayBuffer();
+      var result=await requestLocalService("/fs/stage-file",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+          name:name,
+          data_base64:localChunkBase64(buffer),
+          append:offset>0
+        })
+      });
+      path=String(result&&result.path||"");
+    }
+    return path;
+  }
   var mediaDragDepth=0;
   function resetMediaDragState(){
     mediaDragDepth=0;
@@ -11534,7 +11564,7 @@ canvas{width:100%;display:block}
     mediaDragDepth=Math.max(0,mediaDragDepth-1);
     if(!mediaDragDepth&&!e.relatedTarget) resetMediaDragState();
   },true);
-  document.addEventListener("drop",function(e){
+  document.addEventListener("drop",async function(e){
     if(!transferHasLocalPath(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
@@ -11542,6 +11572,13 @@ canvas{width:100%;display:block}
     var path=localPathFromDataTransfer(e.dataTransfer);
     var droppedFile=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]||null;
     if(path&&MEDIA_BRIDGE_TOKEN) loadLocalPath(path);
+    else if(droppedFile&&MEDIA_BRIDGE_TOKEN){
+      setAnalysisStatus("正在暂存拖入文件…","");
+      var stagedPath="";
+      try{ stagedPath=await stageDroppedMediaFile(droppedFile); }catch(error){}
+      if(stagedPath) loadLocalPath(stagedPath);
+      else loadBrowserFile(droppedFile);
+    }
     else if(droppedFile) loadBrowserFile(droppedFile);
     else if(path) loadLocalPath(path);
     else toast("浏览器未提供可读取的媒体文件，请通过「文件 → 打开本地媒体」选择文件");
@@ -19957,6 +19994,19 @@ canvas{width:100%;display:block}
       updateInput();
     }
 
+    function appendAbsolutePathsToComposer(paths) {
+      const input = $("#input");
+      const uniquePaths = [...new Set((paths || []).map(normalizeDroppedPath).filter(Boolean))];
+      const existingPaths = new Set(
+        String(input.value || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+      );
+      const missingPaths = uniquePaths.filter((path) => !existingPaths.has(path));
+      if (!missingPaths.length) return 0;
+      const separator = input.value && !/\r?\n$/.test(input.value) ? "\n" : "";
+      setComposerInput(`${input.value}${separator}${missingPaths.join("\n")}`);
+      return missingPaths.length;
+    }
+
     function getConversationControllers(conversationId) {
       if (!conversationId) return [];
       return [...state.controllers.values()]
@@ -25846,13 +25896,14 @@ canvas{width:100%;display:block}
       return path;
     }
 
-    async function addBrowserFileAttachments(files) {
+    async function addBrowserFileAttachments(files, options = {}) {
+      const showToast = options.showToast !== false;
       const draftId = composerDraftId();
       const current = composerAttachments(draftId);
       const available = Math.max(0, MAX_ATTACHMENTS - current.length);
       const selected = [...files].slice(0, available);
       if (!selected.length) {
-        toast(`一次最多添加 ${MAX_ATTACHMENTS} 个附件`);
+        if (showToast) toast(`一次最多添加 ${MAX_ATTACHMENTS} 个附件`);
         return 0;
       }
       const added = [];
@@ -25894,7 +25945,7 @@ canvas{width:100%;display:block}
           toast(`${file.name || "文件"}：${String(error?.message || error)}`);
         }
       }
-      if (added.length) toast(`已添加 ${added.length} 个文件`);
+      if (added.length && showToast) toast(`已添加 ${added.length} 个文件`);
       return added.length;
     }
 
@@ -28172,6 +28223,28 @@ ${toolSource}
         .filter(Boolean);
     }
 
+    function droppedFilePlan(files, paths = []) {
+      const remainingPaths = paths.map(normalizeDroppedPath).filter(Boolean);
+      const resolvedPaths = [];
+      const browserFiles = [];
+      [...files].forEach((file) => {
+        const fileName = String(file?.name || "").toLowerCase();
+        const directPath = attachmentPath(file);
+        let pathIndex = directPath
+          ? remainingPaths.findIndex((path) => path === directPath)
+          : -1;
+        if (pathIndex < 0 && fileName) {
+          pathIndex = remainingPaths.findIndex((path) => {
+            const pathName = String(path).split(/[\\/]/).pop().toLowerCase();
+            return pathName === fileName;
+          });
+        }
+        if (pathIndex >= 0) resolvedPaths.push(remainingPaths.splice(pathIndex, 1)[0]);
+        else browserFiles.push(file);
+      });
+      return { paths: [...resolvedPaths, ...remainingPaths], files: browserFiles };
+    }
+
     function resetChatFileDrag() {
       chatFileDragDepth = 0;
       $("#chat").classList.remove("file-dragging");
@@ -28180,19 +28253,22 @@ ${toolSource}
 
     async function addDroppedAttachments(files, paths = []) {
       try {
-        /* 拖拽进来的文件同样优先用绝对路径（uri-list 里通常带 file:///…），
-           拿不到就明确提示，不再走「有文件没路径」的那条断链。 */
-        const resolved = paths.map(normalizeDroppedPath).filter(Boolean);
-        files.forEach((file) => {
-          const path = attachmentPath(file);
-          if (path && !resolved.includes(path)) resolved.push(path);
-        });
-        if (!resolved.length) {
+        const plan = droppedFilePlan(files, paths);
+        if (!plan.paths.length && !plan.files.length) {
           toast("拖入的文件没有绝对路径：请用「文件」按钮从本地文件夹选择");
           return;
         }
-        const count = addPathAttachments(resolved);
-        if (count) toast(`已添加 ${count} 个文件引用`);
+        const previousAttachments = composerAttachments().map((attachment) => `${attachment.kind}:${attachment.path}`);
+        const previousAttachmentSet = new Set(previousAttachments);
+        const pathCount = addPathAttachments(plan.paths);
+        const fileCount = await addBrowserFileAttachments(plan.files, { showToast: false });
+        const count = pathCount + fileCount;
+        const addedPaths = composerAttachments()
+          .filter((attachment) => !previousAttachmentSet.has(`${attachment.kind}:${attachment.path}`))
+          .map((attachment) => attachment.path)
+          .filter(Boolean);
+        const printedCount = appendAbsolutePathsToComposer(addedPaths);
+        if (count) toast(`已添加 ${count} 个文件${pathCount ? "引用" : ""}${printedCount ? "，路径已写入输入框" : ""}`);
       } catch (error) {
         toast(`附件添加失败：${error.message}`);
       }
@@ -28912,6 +28988,10 @@ ${toolSource}
         createConversation,
         deleteConversation,
         addPathAttachments,
+        addDroppedAttachments,
+        droppedFilePlan,
+        appendAbsolutePathsToComposer,
+        stageBrowserFile,
         pathAttachmentFromValue,
         localAttachmentPickerRowsHtml,
         pathPreviewUrl,
@@ -30757,6 +30837,84 @@ ${toolSource}
           return "U-Boot 按钮具备风险确认、reboot 与连续 CR 契约";
         } finally {
           api.switchPage(previous, { persist: false, force: true });
+        }
+      });
+
+      test("T53", "拖入文件无绝对路径时才走浏览器暂存", () => {
+        const api = selfTestApi();
+        if (!api?.droppedFilePlan) throw new Error("缺少 droppedFilePlan()");
+        const first = new File(["first"], "first.log", { type: "text/plain" });
+        const second = new File(["second"], "second.mp4", { type: "video/mp4" });
+        const withPaths = api.droppedFilePlan(
+          [first, second],
+          ["file:///home/media/second.mp4", "/home/logs/first.log"]
+        );
+        if (withPaths.files.length) throw new Error("已有匹配绝对路径的文件仍被重复暂存");
+        if (withPaths.paths.join("|") !== "/home/logs/first.log|/home/media/second.mp4") {
+          throw new Error("拖入文件与路径未按文件名正确配对：" + withPaths.paths.join("|"));
+        }
+        const withoutPaths = api.droppedFilePlan([first, second], []);
+        if (withoutPaths.paths.length || withoutPaths.files.length !== 2) {
+          throw new Error("无路径文件未进入浏览器暂存分支");
+        }
+        return "路径配对不重复暂存 / 无路径才暂存";
+      });
+
+      test("T54", "浏览器拖入文件暂存为 Bridge 绝对路径", async () => {
+        const api = selfTestApi();
+        if (typeof api?.stageBrowserFile !== "function") throw new Error("缺少 stageBrowserFile()");
+        const originalFetch = window.fetch;
+        const calls = [];
+        window.fetch = async (url, options) => {
+          calls.push({ url: String(url), body: JSON.parse(String(options?.body || "{}")) });
+          return new Response(JSON.stringify({ ok: true, path: "/tmp/lingshu-files/self-test.bin" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" }
+          });
+        };
+        try {
+          const file = new File([new Uint8Array(300 * 1024)], "self-test.bin");
+          const path = await api.stageBrowserFile(file, await file.arrayBuffer());
+          if (path !== "/tmp/lingshu-files/self-test.bin") throw new Error("暂存未返回绝对路径：" + path);
+          const stageCalls = calls.filter((call) => call.url.endsWith("/fs/stage-file"));
+          if (stageCalls.length !== 3) throw new Error("300 KB 文件未按三块暂存：" + stageCalls.length);
+          if (stageCalls[0].body.append || !stageCalls[1].body.append || !stageCalls[2].body.append) {
+            throw new Error("暂存分块 append 标记错误");
+          }
+          return "三块请求 / 追加顺序 / 绝对路径返回正确";
+        } finally {
+          window.fetch = originalFetch;
+        }
+      });
+
+      test("T55", "拖入后的绝对路径逐行写入对话输入框", () => {
+        const api = selfTestApi();
+        if (typeof api?.appendAbsolutePathsToComposer !== "function") {
+          throw new Error("缺少 appendAbsolutePathsToComposer()");
+        }
+        const input = document.getElementById("input");
+        const originalValue = input.value;
+        try {
+          api.saveComposerDraft("请分析这个文件");
+          input.value = "请分析这个文件";
+          api.updateInput();
+          const count = api.appendAbsolutePathsToComposer([
+            "/home/mi/logs/first.log",
+            "/home/media/second.mp4",
+            "/home/mi/logs/first.log"
+          ]);
+          if (count !== 2) throw new Error("绝对路径去重结果错误：" + count);
+          if (input.value !== "请分析这个文件\n/home/mi/logs/first.log\n/home/media/second.mp4") {
+            throw new Error("输入框路径排版错误：" + JSON.stringify(input.value));
+          }
+          if (api.appendAbsolutePathsToComposer(["/home/mi/logs/first.log"]) !== 0) {
+            throw new Error("重复路径仍被再次写入");
+          }
+          return "保留原输入 / 每行一个路径 / 自动去重";
+        } finally {
+          input.value = originalValue;
+          api.saveComposerDraft(originalValue);
+          api.updateInput();
         }
       });
 
