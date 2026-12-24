@@ -18129,6 +18129,7 @@ canvas{width:100%;display:block}
       win.Worker.prototype = NativeWorker.prototype;
     }
     win.__lingshuLogViewerLoad = function (name, text) {
+      win.__lingshuLastLogChars = String(text || '').length;
       var input = doc.getElementById('fileInput');
       var file = new win.File([String(text || '')], name || 'loaded.log', { type: 'text/plain' });
       var transfer = new win.DataTransfer();
@@ -18370,7 +18371,7 @@ canvas{width:100%;display:block}
       function check() {
         var frame = $('logViewerFrame');
         var win = frame && frame.contentWindow;
-        if (logViewerReady && win && typeof win.loadText === 'function') {
+        if (logViewerReady && win && (typeof win.__lingshuLogViewerLoad === 'function' || typeof win.loadText === 'function')) {
           resolve(win);
           return;
         }
@@ -18382,6 +18383,18 @@ canvas{width:100%;display:block}
       }
       check();
     });
+  }
+
+  function loadTextIntoLogViewer(win, name, text, bytes) {
+    var content = String(text || '');
+    if (typeof win.__lingshuLogViewerLoad === 'function') {
+      win.__lingshuLastLogChars = content.length;
+      return win.__lingshuLogViewerLoad(name, content);
+    }
+    if (typeof win.loadText === 'function') {
+      return win.loadText(name, content, null, null, bytes || content.length);
+    }
+    throw new Error('日志阅读器加载接口不可用');
   }
 
   async function openLocalLogFiles(paths) {
@@ -18401,7 +18414,7 @@ canvas{width:100%;display:block}
     }
     var lastLine = 0;
     files.forEach(function (file) {
-      win.loadText(file.display_name, file.content, null, null, file.size);
+      loadTextIntoLogViewer(win, file.display_name, file.content, file.size);
       if (file.line > 0) lastLine = file.line;
     });
     if (lastLine > 0 && typeof win.__lingshuLogViewerGotoLine === 'function') {
