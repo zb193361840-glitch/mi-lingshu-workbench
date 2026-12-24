@@ -1,5 +1,5 @@
 window.CODEX_SKILL_MANIFEST = {
-  "generatedAt": "2026-12-23T07:43:50.015Z",
+  "generatedAt": "2026-12-24T02:28:16.026Z",
   "sourceRoot": "~/.codex/skills",
   "installCount": 130,
   "uniqueCount": 126,
@@ -8553,7 +8553,7 @@ window.CODEX_SKILL_MANIFEST = {
       "source": "Codex 技能",
       "category": "develop",
       "executable": false,
-      "size": 169120,
+      "size": 169240,
       "purpose": "Token-protected localhost bridge for the serial/ADB HTML tool.",
       "flow": "解析参数与运行环境 → 读取输入或所需数据 → 执行 run_media_json、validated_remote_url 核心处理 → 校验执行结果 → 输出或保存结果"
     },

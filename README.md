@@ -23,6 +23,13 @@ file:///home/mi/develop/code/ai-chat-tool/lingshu/index.html
 | `generate-skills-data.mjs` | 从 `/home/mi/.codex/skills` 生成技能与脚本清单 |
 | `skills-data.js` | 已保存的 Codex 技能清单，由 `index.html` 直接加载并在浏览器本地缓存 |
 
+## 对话界面渲染约束
+
+- 输入框由内嵌的 Preact 受控组件渲染，输入值以 Zustand 草稿状态为准，localStorage 只负责延迟持久化。
+- 中文输入法组合期间不改写输入框；组合结束后再同步最终文本，避免候选词或确认文字被覆盖。
+- 会话列表使用 Preact 带键组件更新。流式输出只更新内容时间，不改变列表活动顺序；新消息、重试和完成事件才更新列表活动时间。
+- 后台会话状态变化不得触碰当前会话输入框。未变化的会话节点、焦点、光标和滚动位置应尽量保留。
+
 ## 安全说明
 
 - 不要提交 API Key、访问令牌、私钥或设备凭据。
