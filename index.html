@@ -2100,29 +2100,23 @@
 
     .jira-hero {
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
-      gap: 22px;
-      padding: 23px 25px;
+      gap: 20px;
+      padding: 12px 18px;
       border: 1px solid var(--line);
       border-radius: 18px;
       background: var(--surface);
       box-shadow: 0 5px 18px rgba(20, 20, 20, .04);
     }
 
-    .jira-kicker {
-      color: var(--muted);
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: .08em;
-    }
-
     .jira-hero h2 {
-      margin: 6px 0 4px;
-      font-family: Georgia, "Songti SC", serif;
-      font-size: clamp(25px, 3vw, 38px);
-      line-height: 1.05;
-      letter-spacing: -.035em;
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 26px;
+      line-height: 1.2;
+      letter-spacing: -.02em;
+      white-space: nowrap;
     }
 
     .jira-hero h2 em {
@@ -2130,42 +2124,43 @@
       font-style: normal;
     }
 
-    .jira-hero p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 11px;
-    }
-
-    .jira-storage-status {
-      margin-top: 5px;
-      color: var(--muted);
-      font-size: 9px;
-      line-height: 1.5;
-    }
-
     .jira-stats {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(72px, 1fr));
-      gap: 8px;
-      min-width: 450px;
+      display: flex;
+      flex: 1 1 auto;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 16px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .jira-stats::-webkit-scrollbar {
+      display: none;
     }
 
     .jira-stat {
-      padding: 10px 11px;
-      border: 1px solid var(--line);
-      border-radius: 11px;
-      background: color-mix(in srgb, var(--surface) 82%, transparent);
+      display: flex;
+      flex: 0 0 auto;
+      align-items: baseline;
+      gap: 5px;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      white-space: nowrap;
     }
 
     .jira-stat strong {
-      display: block;
-      font-size: 18px;
-      line-height: 1.1;
+      display: inline;
+      font-size: 16px;
+      line-height: 1.2;
     }
 
     .jira-stat span {
       color: var(--muted);
-      font-size: 9px;
+      font-size: 11px;
     }
 
     .jira-stat.severe strong {
@@ -2313,23 +2308,6 @@
 
     .jira-section[hidden] {
       display: none;
-    }
-
-    .jira-section-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 10px;
-    }
-
-    .jira-section-head strong {
-      font-size: 15px;
-    }
-
-    .jira-section-head span {
-      color: var(--muted);
-      font-size: 10px;
     }
 
     .jira-grid,
@@ -4238,28 +4216,23 @@
 
     .skill-hero {
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
-      gap: 24px;
-      padding: 24px 26px;
+      gap: 20px;
+      padding: 12px 18px;
       border: 1px solid var(--line);
       border-radius: 18px;
       background: var(--surface);
       box-shadow: 0 5px 18px rgba(20, 20, 20, .045);
     }
 
-    .skill-kicker {
-      color: var(--muted);
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: .08em;
-    }
-
     .skill-hero h2 {
-      margin: 6px 0 4px;
-      font-size: clamp(28px, 4vw, 46px);
-      line-height: 1.05;
-      letter-spacing: -.045em;
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 26px;
+      line-height: 1.2;
+      letter-spacing: -.02em;
+      white-space: nowrap;
     }
 
     .skill-hero h2 em {
@@ -4267,35 +4240,43 @@
       font-style: normal;
     }
 
-    .skill-hero p {
-      max-width: 720px;
-      margin: 0;
-      color: var(--muted);
+    .skill-stats {
+      display: flex;
+      flex: 1 1 auto;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 16px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
 
-    .skill-stats {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(112px, 1fr));
-      gap: 9px;
-      min-width: 280px;
+    .skill-stats::-webkit-scrollbar {
+      display: none;
     }
 
     .skill-stat {
-      padding: 11px 13px;
-      border: 1px solid var(--line);
-      border-radius: 11px;
-      background: color-mix(in srgb, var(--surface) 80%, transparent);
+      display: flex;
+      flex: 0 0 auto;
+      align-items: baseline;
+      gap: 5px;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      white-space: nowrap;
     }
 
     .skill-stat strong {
-      display: block;
-      font-size: 19px;
-      line-height: 1.1;
+      display: inline;
+      font-size: 16px;
+      line-height: 1.2;
     }
 
     .skill-stat span {
       color: var(--muted);
-      font-size: 10px;
+      font-size: 11px;
     }
 
     .skill-toolbar {
@@ -4341,12 +4322,6 @@
     .skill-reset:hover {
       color: var(--text);
       border-color: var(--accent);
-    }
-
-    .skill-save-status {
-      margin: -8px 2px 16px;
-      color: var(--muted);
-      font-size: 11px;
     }
 
     .skill-layout {
@@ -4802,12 +4777,13 @@
 
     @media (max-width: 980px) {
       .skill-hero {
-        align-items: stretch;
-        flex-direction: column;
+        align-items: center;
+        flex-direction: row;
       }
 
       .skill-stats {
         min-width: 0;
+        justify-content: flex-start;
       }
 
       .skill-layout {
@@ -4825,12 +4801,19 @@
       }
 
       .skill-hero {
-        padding: 19px;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+        padding: 14px 16px;
         border-radius: 14px;
       }
 
+      .skill-hero h2 {
+        font-size: 23px;
+      }
+
       .skill-stats {
-        grid-template-columns: repeat(2, 1fr);
+        justify-content: flex-start;
       }
 
       .skill-layout {
@@ -4876,17 +4859,17 @@
       .jira-hero {
         display: grid;
         grid-template-columns: 1fr;
-        padding: 19px;
+        gap: 10px;
+        padding: 14px 16px;
         border-radius: 14px;
       }
 
       .jira-hero h2 {
-        font-size: 28px;
+        font-size: 23px;
       }
 
       .jira-stats {
-        grid-template-columns: repeat(2, 1fr);
-        min-width: 0;
+        justify-content: flex-start;
       }
 
       .jira-toolbar {
@@ -4946,30 +4929,25 @@
 
     .jira-hero,
     .skill-hero {
-      min-height: 112px;
+      min-height: 68px;
       align-items: center;
       gap: 20px;
-      padding: 17px 19px;
+      padding: 12px 18px;
       border-color: var(--line);
       border-radius: var(--radius-lg);
       background: color-mix(in srgb, var(--surface) 88%, transparent);
       box-shadow: var(--panel-shadow);
     }
 
-    .jira-hero > div:first-child,
-    .skill-hero > div:first-child {
-      min-width: 0;
-      flex: 1;
-    }
-
     .jira-hero h2,
     .skill-hero h2 {
-      margin: 3px 0;
+      margin: 0;
       font-family: var(--font-sans);
-      font-size: clamp(23px, 2.1vw, 28px);
+      font-size: 26px;
       font-weight: 750;
-      line-height: 1.12;
+      line-height: 1.2;
       letter-spacing: -.02em;
+      white-space: nowrap;
     }
 
     .jira-hero h2 em,
@@ -4978,35 +4956,17 @@
       font-style: normal;
     }
 
-    .jira-hero p,
-    .skill-hero p {
-      max-width: 720px;
-      color: var(--muted);
-      font-size: 11px;
-      line-height: 1.55;
-    }
-
-    .jira-stats {
-      grid-template-columns: repeat(4, minmax(74px, 1fr));
-      min-width: 390px;
-    }
-
-    .skill-stats {
-      grid-template-columns: repeat(4, minmax(74px, 1fr));
-      min-width: 390px;
-    }
-
     .jira-stat,
     .skill-stat {
-      min-height: 52px;
-      padding: 8px 10px;
-      border-radius: var(--radius-md);
+      min-height: 0;
+      padding: 0;
+      border-radius: 0;
     }
 
     .jira-stat strong,
     .skill-stat strong {
       font-family: var(--font-sans);
-      font-size: 17px;
+      font-size: 16px;
     }
 
     .jira-toolbar,
@@ -5087,13 +5047,14 @@
       .jira-hero,
       .skill-hero {
         min-height: 0;
-        align-items: stretch;
-        padding: 18px;
+        align-items: center;
+        padding: 12px 16px;
       }
 
       .jira-stats,
       .skill-stats {
         min-width: 0;
+        justify-content: flex-start;
       }
 
       .skill-layout {
@@ -5110,13 +5071,8 @@
 
       .jira-hero,
       .skill-hero {
-        gap: 14px;
-        padding: 16px;
-      }
-
-      .jira-stats,
-      .skill-stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 14px 16px;
       }
 
       .jira-toolbar,
@@ -5920,7 +5876,7 @@
           <svg viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 9h8M8 13h5"/></svg>
           <span>对话</span>
         </button>
-        <button class="rail-item" data-nav="jira" title="我的 Jira 看板">
+        <button class="rail-item" data-nav="jira" title="Jira 看板">
           <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3h6v4H9zM9 12h6M9 16h4"/></svg>
           <span>Jira</span>
         </button>
@@ -5928,7 +5884,7 @@
           <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           <span>知识库</span>
         </button>
-        <button class="rail-item" data-nav="skills">
+        <button class="rail-item" data-nav="skills" title="技能 skills">
           <svg viewBox="0 0 24 24"><path d="m12 3 1.4 4.1L17.5 8.5l-4.1 1.4L12 14l-1.4-4.1-4.1-1.4 4.1-1.4z"/><path d="m18.5 14 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
           <span>技能</span>
         </button>
@@ -6096,21 +6052,16 @@
         <p class="hint">Enter 发送 · Shift + Enter 换行 · ADB、代码、媒体上下文自动同步</p>
       </section>
     </main>
-    <section class="device-workspace jira-workspace" id="jiraWorkspace" hidden aria-label="我的 Jira 看板">
-      <section class="jira-board" aria-label="我的 Jira 看板">
+    <section class="device-workspace jira-workspace" id="jiraWorkspace" hidden aria-label="Jira 看板">
+      <section class="jira-board" aria-label="Jira 看板">
         <header class="jira-hero">
-          <div>
-            <div class="jira-kicker">我的工作 · Jira</div>
-            <h2>我的 Jira <em>看板</em></h2>
-            <p>跟踪中、待分析、已解决互斥；当前未完成的 Jira 全部归入跟踪中，跟踪状态只通过“跟踪”按钮手动切换。</p>
-            <div class="jira-storage-status" id="jiraStorageStatus">本地数据检查中…</div>
-          </div>
+          <h2>Jira <em>看板</em></h2>
           <div class="jira-stats" aria-label="Jira 统计">
-            <div class="jira-stat tracked"><strong id="jiraStatTracking">0</strong><span>跟踪中</span></div>
-            <div class="jira-stat"><strong id="jiraStatPending">0</strong><span>待分析</span></div>
-            <div class="jira-stat"><strong id="jiraStatResolved">0</strong><span>已解决</span></div>
-            <div class="jira-stat severe"><strong id="jiraStatSevere">0</strong><span>严重</span></div>
-            <div class="jira-stat important"><strong id="jiraStatImportant">0</strong><span>重要</span></div>
+            <div class="jira-stat tracked"><span>跟踪中</span><strong id="jiraStatTracking">0</strong></div>
+            <div class="jira-stat"><span>待分析</span><strong id="jiraStatPending">0</strong></div>
+            <div class="jira-stat"><span>已解决</span><strong id="jiraStatResolved">0</strong></div>
+            <div class="jira-stat severe"><span>严重</span><strong id="jiraStatSevere">0</strong></div>
+            <div class="jira-stat important"><span>重要</span><strong id="jiraStatImportant">0</strong></div>
           </div>
         </header>
 
@@ -6139,15 +6090,12 @@
           </aside>
           <main class="jira-results" id="jiraResults">
             <section class="jira-section" id="jiraTrackingSection" data-jira-section="tracking">
-              <div class="jira-section-head"><strong>跟踪中</strong><span id="jiraTrackingShown">0 张卡</span></div>
               <div class="jira-grid" id="jiraTrackingGrid"></div>
             </section>
             <section class="jira-section" id="jiraPendingSection" data-jira-section="pending">
-              <div class="jira-section-head"><strong>待分析</strong><span id="jiraPendingShown">0 张卡</span></div>
               <div class="jira-grid" id="jiraPendingGrid"></div>
             </section>
             <section class="jira-section" id="jiraResolvedSection" data-jira-section="resolved">
-              <div class="jira-section-head"><strong>已解决</strong><span id="jiraResolvedShown">0 张卡</span></div>
               <div class="jira-grid" id="jiraResolvedGrid"></div>
             </section>
             <div class="jira-empty" id="jiraEmpty" hidden>没有符合当前筛选条件的 Jira。</div>
@@ -6337,20 +6285,16 @@
         <button class="btn primary" type="button" id="knowledgeFallbackRetry">重新检测</button>
       </div>
     </section>
-    <section class="device-workspace skill-workspace" id="skillWorkspace" hidden aria-label="Codex 技能图鉴">
+    <section class="device-workspace skill-workspace" id="skillWorkspace" hidden aria-label="技能 skills">
       <div class="skill-page">
         <header class="skill-hero">
-          <div>
-            <div class="skill-kicker">技能图鉴 · Codex</div>
-            <h2>Codex 技能 <em>图鉴</em></h2>
-            <p>保存并浏览 <code>/home/mi/.codex/skills</code> 中的 Codex 技能。点击技能面板展开能力说明，再点一次收起，可将技能直接投入对话。</p>
-          </div>
+          <h2>技能 <em>skills</em></h2>
           <div class="skill-stats" aria-label="技能统计">
-            <div class="skill-stat"><strong id="skillMetaUnique">0</strong><span>去重技能</span></div>
-            <div class="skill-stat"><strong id="skillMetaInstalled">0</strong><span>安装实例</span></div>
-            <div class="skill-stat"><strong id="skillMetaScripts">0</strong><span>技能脚本</span></div>
-            <div class="skill-stat"><strong id="skillMetaCategories">0</strong><span>能力体系</span></div>
-            <div class="skill-stat"><strong id="skillMetaSources">0</strong><span>来源目录</span></div>
+            <div class="skill-stat"><span>去重技能</span><strong id="skillMetaUnique">0</strong></div>
+            <div class="skill-stat"><span>安装实例</span><strong id="skillMetaInstalled">0</strong></div>
+            <div class="skill-stat"><span>技能脚本</span><strong id="skillMetaScripts">0</strong></div>
+            <div class="skill-stat"><span>能力体系</span><strong id="skillMetaCategories">0</strong></div>
+            <div class="skill-stat"><span>来源目录</span><strong id="skillMetaSources">0</strong></div>
           </div>
         </header>
 
@@ -6365,7 +6309,7 @@
           </button>
           <button class="skill-reset" id="skillReset" type="button">重置筛选</button>
         </div>
-        <div class="skill-save-status" id="skillSaveStatus" aria-live="polite">尚未保存技能清单</div>
+        <div class="skill-save-status" id="skillSaveStatus" aria-live="polite" hidden>尚未保存技能清单</div>
 
         <div class="skill-layout">
           <aside class="skill-groups" aria-label="技能阵营">
@@ -20358,39 +20302,12 @@ canvas{width:100%;display:block}
       }
     }
 
-    function formatStorageBytes(value) {
-      const bytes = Number(value || 0);
-      if (bytes < 1024) return `${bytes} B`;
-      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-      return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-    }
-
-    async function updateBrowserStorageStatus() {
-      const element = $("#jiraStorageStatus");
-      if (!element) return;
-      try {
-        const estimate = await navigator.storage?.estimate?.();
-        const persisted = await navigator.storage?.persisted?.();
-        if (!estimate) {
-          element.textContent = "浏览器容量信息暂不可用";
-          return;
-        }
-        const quota = Number(estimate.quota || 0);
-        element.textContent = quota
-          ? `浏览器数据 ${formatStorageBytes(estimate.usage)} / ${formatStorageBytes(quota)} · 持久化${persisted ? "已启用" : "未启用"}`
-          : `浏览器数据 ${formatStorageBytes(estimate.usage)} · 持久化${persisted ? "已启用" : "未启用"}`;
-      } catch {
-        element.textContent = "浏览器容量信息暂不可用";
-      }
-    }
-
     async function requestPersistentStorage() {
       try {
         await navigator.storage?.persist?.();
       } catch (error) {
         debugWarn("workbench", error);
       }
-      await updateBrowserStorageStatus();
     }
 
     function saveActiveConversation() {
@@ -24451,9 +24368,6 @@ canvas{width:100%;display:block}
       $("#jiraTrackingGrid").innerHTML = jiraPriorityRowsMarkup(tracked);
       $("#jiraPendingGrid").innerHTML = jiraPriorityRowsMarkup(pending);
       $("#jiraResolvedGrid").innerHTML = jiraPriorityRowsMarkup(resolved);
-      $("#jiraTrackingShown").textContent = `${tracked.length} 张卡`;
-      $("#jiraPendingShown").textContent = `${pending.length} 张卡`;
-      $("#jiraResolvedShown").textContent = `${resolved.length} 张卡`;
       $("#jiraTrackingSection").hidden = JIRA_STATE.group !== "tracking";
       $("#jiraPendingSection").hidden = JIRA_STATE.group !== "pending";
       $("#jiraResolvedSection").hidden = JIRA_STATE.group !== "resolved";
@@ -30139,7 +30053,7 @@ ${toolSource}
       },
       [PageKind.Jira]: {
         id: PageKind.Jira,
-        label: "我的 Jira 看板",
+        label: "Jira 看板",
         route: "jira",
         container: "#jiraWorkspace",
         toolView: true,
@@ -30157,7 +30071,7 @@ ${toolSource}
       },
       [PageKind.Skills]: {
         id: PageKind.Skills,
-        label: "技能",
+        label: "技能 skills",
         route: "skills",
         container: "#skillWorkspace",
         toolView: true,
@@ -30661,7 +30575,6 @@ ${toolSource}
           const tracked = await toggleJiraTracking(trackingButton.dataset.toggleJiraTracking);
           renderJiraBoard();
           toast(tracked ? "已加入跟踪中" : "已移出跟踪中");
-          await updateBrowserStorageStatus();
         }
       });
       $("#composerArea").addEventListener("pointerdown", (event) => {
@@ -31144,7 +31057,6 @@ ${toolSource}
 
     async function initialize() {
       await initializeLocalDataStore();
-      await updateBrowserStorageStatus();
       syncConversationsFromStorage();
       await restoreLocalConversationStore().catch((error) => console.warn("会话 IndexedDB 恢复失败", error));
       const storedTheme = localStorage.getItem(STORE.theme);
