@@ -10963,7 +10963,7 @@ canvas{width:100%;display:block}
 (function(){
   "use strict";
   var state = { file:null, meta:null, source:null, frames:[], frameIndex:[], markers:[], expandedMarkerGaps:[], hex:"", mediaUrl:null, mediaIsBlob:false, sourceToken:0, onMediaReady:null, playbackFps:null, quickAnalysis:null, quickFormat:null, quickStreams:[], quickBoxTree:[], quickError:null, signatureContainer:null, serviceError:null };
-  var sourceRecords=[], activeSourceRecord=null, expandedSourceIds=[], sourceIdSequence=0, sourceTokenSequence=0, restoringMediaSources=false, transcodePromptRecord=null;
+  var sourceRecords=[], activeSourceRecord=null, expandedSourceIds=[], sourceIdSequence=0, sourceTokenSequence=0, restoringMediaSources=false, transcodePromptRecord=null, frameStepSeekPending=false, frameStepTapQueue=[], frameStepHeldKey="", frameStepHeldDirection=0;
   var MEDIA_SOURCE_STORAGE_KEY="mediaInsight.sourceRecords.v1";
   function mediaStorageAreas(){
     var areas=[];
@@ -11270,6 +11270,7 @@ canvas{width:100%;display:block}
   }
   function activateSourceRecord(record,options){
     if(!record||record===activeSourceRecord) return;
+    resetFrameStepping();
     snapshotActiveSourceRecord({preservePlaybackPosition:Boolean(options&&options.restore)});
     activeSourceRecord=record;
     persistMediaSources({skipSnapshot:true,activeSourceId:record.id});
@@ -11585,8 +11586,8 @@ canvas{width:100%;display:block}
       if(frames.length<QUICK_PARSE_DETAIL_FRAMES){
         var frame={idx:index,type:frameType,pts:pts,dts:dts,duration:duration,size:timing.sizes[index],keyframe:keyframe,position:timing.offsets[index]};
         frames.push(frame);
-        frameIndex.push({index:index,pts:pts,dts:dts,duration:duration});
       }
+      frameIndex.push({index:index,pts:pts,dts:dts,duration:duration});
     }
     if(previousKeyIndex>=0){
       gopLengths.push(sampleCount-previousKeyIndex);
@@ -11859,7 +11860,7 @@ canvas{width:100%;display:block}
       if(reader.size<=0) throw new Error("文件为空");
       var header=await reader.read(0,Math.min(511,reader.size-1));
       record.hex=renderHexBytes(header);
-      var signature=detectContainer(header);
+      var signature=detectContainerFromBytes(header);
       if(signature) record.signatureContainer=signature;
       var result=await parseQuickMp4(reader,file.name||record.name);
       if(token!==record.sourceToken) return;
@@ -11902,7 +11903,7 @@ canvas{width:100%;display:block}
       if(token!==record.sourceToken) return;
       if(headerBytes.length){
         record.hex=renderHexBytes(headerBytes.slice(0,512));
-        var signature=detectContainer(headerBytes);
+        var signature=detectContainerFromBytes(headerBytes);
         if(signature) record.signatureContainer=signature;
       }
       if(probeResponse.status===206&&totalSize>0){
@@ -12376,6 +12377,7 @@ canvas{width:100%;display:block}
   /* ---------- 本地文件解析 ---------- */
   function releaseMediaSource(){
     mediaPlayer.pause();
+    resetFrameStepping();
     state.onMediaReady=null;
     updatePlayerControls();
   }
@@ -12440,6 +12442,9 @@ canvas{width:100%;display:block}
     if(!frames.length) return -1;
     if(!isFinite(timestamp)) return -1;
     if(timestamp<=Number(frames[0].pts??frames[0].dts??0)) return 0;
+    var lastFrame=frames[frames.length-1], lastStart=Number(lastFrame.pts??lastFrame.dts??0);
+    var lastEnd=lastStart+(Number(lastFrame.duration)||0);
+    if(timestamp>lastEnd+0.001) return -1;
     var low=0,high=frames.length-1;
     while(low<=high){
       var middle=Math.floor((low+high)/2);
@@ -12495,6 +12500,7 @@ canvas{width:100%;display:block}
   }
   function togglePlayback(){
     if(isPlaybackBlocked(activeSourceRecord)||!mediaPlayer.src) return;
+    resetFrameStepping();
     if(mediaPlayer.paused){
       updatePlaybackIcon(false);
       var playPromise=mediaPlayer.play();
@@ -12507,19 +12513,52 @@ canvas{width:100%;display:block}
     }
   }
   function seekToFramePosition(position){
-    if(isPlaybackBlocked(activeSourceRecord)) return;
+    if(isPlaybackBlocked(activeSourceRecord)) return false;
     var frame=state.frameIndex[position];
-    if(!frame) return;
+    if(!frame) return false;
     mediaPlayer.pause();
-    mediaPlayer.currentTime=framePlaybackTime(frame);
+    var targetTime=framePlaybackTime(frame);
+    if(Math.abs(targetTime-Number(mediaPlayer.currentTime))<0.000001){
+      updatePlayerControls();
+      return false;
+    }
+    frameStepSeekPending=true;
+    mediaPlayer.currentTime=targetTime;
     updatePlayerControls();
+    return true;
   }
   function stepFrame(delta){
-    if(isPlaybackBlocked(activeSourceRecord)||!mediaPlayer.src||!state.meta||state.meta.isAudio) return;
+    if(isPlaybackBlocked(activeSourceRecord)||!mediaPlayer.src||!state.meta||state.meta.isAudio||frameStepSeekPending) return false;
     var stats=frameStats();
-    if(!stats.total||stats.position<0) return;
+    if(!stats.total) return false;
+    if(stats.position<0){
+      if(delta<0&&isFinite(Number(mediaPlayer.currentTime))&&state.frameIndex.length>=stats.total){
+        return seekToFramePosition(state.frameIndex.length-1);
+      }
+      return false;
+    }
     var nextPosition=Math.max(0,Math.min(state.frameIndex.length-1,stats.position+delta));
-    seekToFramePosition(nextPosition);
+    if(nextPosition===stats.position) return false;
+    return seekToFramePosition(nextPosition);
+  }
+  function resetFrameStepping(){
+    frameStepSeekPending=false;
+    frameStepTapQueue.length=0;
+    frameStepHeldKey="";
+    frameStepHeldDirection=0;
+  }
+  function processFrameStepQueue(){
+    while(!frameStepSeekPending){
+      var fromQueue=frameStepTapQueue.length>0;
+      var delta=fromQueue?frameStepTapQueue.shift():frameStepHeldDirection;
+      if(!delta) return;
+      if(stepFrame(delta)) return;
+      if(!fromQueue){
+        frameStepHeldKey="";
+        frameStepHeldDirection=0;
+        return;
+      }
+    }
   }
   function addFrameMarker(){
     if(isPlaybackBlocked(activeSourceRecord)) return;
@@ -12555,6 +12594,7 @@ canvas{width:100%;display:block}
   }
   function seekToMarker(marker){
     if(!marker||isPlaybackBlocked(activeSourceRecord)) return;
+    resetFrameStepping();
     mediaPlayer.pause();
     mediaPlayer.currentTime=Math.max(0,Number(marker.mediaTime)||0);
     updatePlayerControls();
@@ -12753,6 +12793,13 @@ canvas{width:100%;display:block}
   ["timeupdate","seeking","seeked","play","pause","ended"].forEach(function(eventName){
     mediaPlayer.addEventListener(eventName,updatePlayerControls);
   });
+  mediaPlayer.addEventListener("seeked",function(){
+    frameStepSeekPending=false;
+    processFrameStepQueue();
+  });
+  ["error","emptied"].forEach(function(eventName){
+    mediaPlayer.addEventListener(eventName,resetFrameStepping);
+  });
   ["seeked","pause","ended"].forEach(function(eventName){
     mediaPlayer.addEventListener(eventName,function(){
       persistMediaSources();
@@ -12776,6 +12823,7 @@ canvas{width:100%;display:block}
   playPauseBtn.addEventListener("click",togglePlayback);
   mediaPlayer.addEventListener("click",togglePlayback);
   playbackProgress.addEventListener("input",function(){
+    resetFrameStepping();
     var duration=Number(mediaPlayer.duration);
     if(isFinite(duration)&&duration>0){
       mediaPlayer.currentTime=Math.max(0,Math.min(duration,Number(playbackProgress.value)||0));
@@ -12846,12 +12894,28 @@ canvas{width:100%;display:block}
     }
     if(key==="q"||key==="e"){
       e.preventDefault();
-      stepFrame(key==="q"?-1:1);
+      var delta=key==="q"?-1:1;
+      if(!e.repeat){
+        frameStepHeldKey=key;
+        frameStepHeldDirection=delta;
+        frameStepTapQueue.push(delta);
+      }else if(!frameStepHeldKey||frameStepHeldKey===key){
+        frameStepHeldKey=key;
+        frameStepHeldDirection=delta;
+      }
+      processFrameStepQueue();
       return;
     }
     if(key==="w"){
       e.preventDefault();
       if(!e.repeat) addFrameMarker();
+    }
+  });
+  document.addEventListener("keyup",function(e){
+    var key=e.key.toLowerCase();
+    if((key==="q"||key==="e")&&frameStepHeldKey===key){
+      frameStepHeldKey="";
+      frameStepHeldDirection=0;
     }
   });
 
@@ -13197,6 +13261,9 @@ canvas{width:100%;display:block}
       analysis:analysis?{
         averageFps:analysis.averageFps||null,
         totalFrames:Number(analysis.totalFrames)||null,
+        indexedFrames:state.frameIndex.length,
+        detailTruncated:Boolean(analysis.truncated),
+        frameIndexTruncated:Number(analysis.totalFrames)>state.frameIndex.length,
         variableFrameRate:Boolean(analysis.variableFrameRate),
         averageKbps:analysis.bitrate&&analysis.bitrate.averageKbps||null,
         syncMedian:analysis.sync&&analysis.sync.median||null,
