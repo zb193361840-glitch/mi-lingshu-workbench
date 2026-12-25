@@ -1,11 +1,11 @@
 window.CODEX_SKILL_MANIFEST = {
-  "generatedAt": "2026-12-24T02:28:16.026Z",
+  "generatedAt": "2026-12-25T06:55:26.920Z",
   "sourceRoot": "~/.codex/skills",
   "installCount": 130,
   "uniqueCount": 126,
   "duplicateCount": 0,
   "sourceCount": 1,
-  "scriptCount": 519,
+  "scriptCount": 521,
   "skills": [
     {
       "id": "auto-novel-agent",
@@ -6108,6 +6108,20 @@ window.CODEX_SKILL_MANIFEST = {
       "flow": "解析参数与运行环境 → 读取输入或所需数据 → 执行 firstCharToUpper、frameIntervalToFps 核心处理 → 校验执行结果 → 输出或保存结果"
     },
     {
+      "id": "fc9b21aa417a",
+      "skillId": "bug-fix",
+      "skillName": "bug-fix",
+      "name": "cases/CD-1764/tools/split_log_by_time.py",
+      "language": "py",
+      "sourcePath": "~/.codex/skills/bug-fix/cases/CD-1764/tools/split_log_by_time.py",
+      "source": "Codex 技能",
+      "category": "media",
+      "executable": false,
+      "size": 3311,
+      "purpose": "采集日志、Trace 或现场数据。",
+      "flow": "解析参数与运行环境 → 读取输入或所需数据 → 执行 parse_args、timestamp_bucket 核心处理 → 输出或保存结果"
+    },
+    {
       "id": "519d6f781760",
       "skillId": "bug-fix",
       "skillName": "bug-fix",
@@ -8544,6 +8558,20 @@ window.CODEX_SKILL_MANIFEST = {
       "flow": "解析参数与运行环境 → 读取输入或所需数据 → 执行 resolve_routing、encode_image 核心处理 → 校验执行结果 → 输出或保存结果"
     },
     {
+      "id": "8de3dd263db4",
+      "skillId": "html-tool",
+      "skillName": "html-tool",
+      "name": "scripts/adb_bridge_safe_start.sh",
+      "language": "sh",
+      "sourcePath": "~/.codex/skills/html-tool/scripts/adb_bridge_safe_start.sh",
+      "source": "Codex 技能",
+      "category": "develop",
+      "executable": true,
+      "size": 805,
+      "purpose": "执行 Android 设备调试任务。",
+      "flow": "执行 log 核心处理 → 校验执行结果 → 输出或保存结果"
+    },
+    {
       "id": "6736b9720ea3",
       "skillId": "html-tool",
       "skillName": "html-tool",
@@ -8553,7 +8581,7 @@ window.CODEX_SKILL_MANIFEST = {
       "source": "Codex 技能",
       "category": "develop",
       "executable": false,
-      "size": 169240,
+      "size": 186360,
       "purpose": "Token-protected localhost bridge for the serial/ADB HTML tool.",
       "flow": "解析参数与运行环境 → 读取输入或所需数据 → 执行 run_media_json、validated_remote_url 核心处理 → 校验执行结果 → 输出或保存结果"
     },
@@ -8567,7 +8595,7 @@ window.CODEX_SKILL_MANIFEST = {
       "source": "Codex 技能",
       "category": "develop",
       "executable": true,
-      "size": 14610,
+      "size": 22749,
       "purpose": "Fast static, contract, guard, and router audit script for MI灵枢.",
       "flow": "解析参数与运行环境 → 读取输入或所需数据 → 执行 line_number_at、extract_script_blocks 核心处理 → 校验执行结果 → 输出或保存结果"
     },
