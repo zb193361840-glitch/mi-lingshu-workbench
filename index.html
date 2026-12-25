@@ -13725,7 +13725,8 @@ canvas{width:100%;display:block}
             <span id="adbWifiStatus">未连接设备</span>
           </div>
           <div class="wifi-actions">
-            <button class="btn" id="adbWifiDefaultBtn" title="连接预设 WiFi：MI_254B / wpa2">默认 WiFi</button>
+            <button class="btn" id="adbWifiDefaultBtn" title="连接预设 WiFi：MI_254 / wpa2">MI_254</button>
+            <button class="btn" id="adbEnterpriseWifiBtn" title="使用本地保存的企业 WiFi 配置快速登录 MIOffice-5G">企业 WiFi</button>
             <button class="btn" id="adbWifiListBtn" title="扫描设备 WiFi，选择网络并输入密码">WiFi 列表</button>
           </div>
           </div>
@@ -14868,7 +14869,7 @@ canvas{width:100%;display:block}
     setDevicePickerEnabled('adbBox', hasDevice);
     $('adbToggleBtn').disabled = busy;
     $('adbPickBtn').disabled = busy;
-    ['adbUnlockBtn', 'adbWifiDefaultBtn', 'adbWifiListBtn'].forEach(function (id) {
+    ['adbUnlockBtn', 'adbWifiDefaultBtn', 'adbEnterpriseWifiBtn', 'adbWifiListBtn'].forEach(function (id) {
       $(id).disabled = busy;
     });
     ['adbScreenshotBtn', 'adbPlayTaskBtn', 'adbInputBtn'].forEach(function (id) {
@@ -16020,6 +16021,33 @@ canvas{width:100%;display:block}
     }
   }
 
+  async function connectEnterpriseWifi() {
+    var conn = await ensureAdbConnected({ taskName: '企业 WiFi 快速登录', requireBridge: true });
+    if (!conn.ok) return;
+    var serial = BR.serial || '';
+    var button = $('adbEnterpriseWifiBtn');
+    setHeaderMenuOpen('', false);
+    setAdbTaskBusy(true);
+    button.textContent = '连接中…';
+    adbSys('正在快速登录企业 WiFi：MIOffice-5G');
+    try {
+      var result = await bridgeJsonRequest('/adb/wifi/enterprise/connect', { serial: serial }, 90000);
+      if (result.output) adbLine('rx', result.output.trim());
+      if (!result.ok) throw new Error(result.error || '企业 WiFi 连接失败');
+      adbSys('企业 WiFi 连接成功：' + (result.ssid || 'MIOffice-5G') +
+        (result.ip ? ' · IP ' + result.ip : ''));
+      await refreshWifiStatus();
+      toast('企业 WiFi 连接成功');
+    } catch (e) {
+      adbSys('企业 WiFi 连接失败：' + ((e && e.message) || e));
+      toast('企业 WiFi 连接失败');
+    } finally {
+      button.textContent = '企业 WiFi';
+      setAdbTaskBusy(false);
+      syncAdbDeviceActions();
+    }
+  }
+
   function devLabel(d) {
     if (!d) return '未选择设备';
     var id = pad(d.vendorId.toString(16), 4).toUpperCase() + ':' + pad(d.productId.toString(16), 4).toUpperCase();
@@ -16204,7 +16232,11 @@ canvas{width:100%;display:block}
 
   $('adbWifiDefaultBtn').addEventListener('click', function () {
     setHeaderMenuOpen('', false);
-    connectWifiNetwork({ ssid: 'MI_254B', security: 'wpa2' }, 'mi254,666');
+    connectWifiNetwork({ ssid: 'MI_254', security: 'wpa2' }, 'mi254,666');
+  });
+
+  $('adbEnterpriseWifiBtn').addEventListener('click', function () {
+    connectEnterpriseWifi();
   });
 
   $('adbWifiListBtn').addEventListener('click', showWifiList);
@@ -19542,6 +19574,7 @@ canvas{width:100%;display:block}
     pushMedia: pushAdbHostMedia,
     videoLayer: checkAdbVideoLayer,
     archive: archiveAdbArtifacts,
+    enterpriseWifi: connectEnterpriseWifi,
     disconnect: async function () {
       if (A.conn || A.ready) await adbDisconnect();
       return deviceContextSnapshot();
@@ -33460,6 +33493,38 @@ ${toolSource}
           api.setComposerInput(originalInput);
           api.renderMessages();
           api.renderConversations();
+        }
+      });
+
+      test("T59", "ADB WiFi 提供 MI_254 与企业 WiFi 快速登录", async () => {
+        const api = selfTestApi();
+        const previous = api.activePage();
+        try {
+          api.switchPage(api.PageKind.Adb, { persist: false, force: true });
+          const toolWindow = document.getElementById("deviceToolFrame")?.contentWindow;
+          const toolDocument = toolWindow?.document;
+          const defaultButton = toolDocument?.getElementById("adbWifiDefaultBtn");
+          const enterpriseButton = toolDocument?.getElementById("adbEnterpriseWifiBtn");
+          const listButton = toolDocument?.getElementById("adbWifiListBtn");
+          if (!defaultButton || !enterpriseButton || !listButton) {
+            throw new Error("ADB WiFi 按钮不完整");
+          }
+          if (defaultButton.textContent.trim() !== "MI_254" ||
+              !defaultButton.title.includes("MI_254") ||
+              defaultButton.title.includes("MI_254B")) {
+            throw new Error("默认 WiFi 没有改为 MI_254");
+          }
+          if (defaultButton.nextElementSibling !== enterpriseButton ||
+              enterpriseButton.nextElementSibling !== listButton) {
+            throw new Error("企业 WiFi 没有放在默认 WiFi 下方");
+          }
+          const controlApi = toolWindow?.__lingshuAdbControlApi;
+          if (!controlApi || typeof controlApi.enterpriseWifi !== "function") {
+            throw new Error("企业 WiFi 一键连接契约缺失");
+          }
+          return "默认 WiFi 为 MI_254，企业 WiFi 位于其下方并接入快速登录接口";
+        } finally {
+          api.switchPage(previous, { persist: false, force: true });
         }
       });
 
