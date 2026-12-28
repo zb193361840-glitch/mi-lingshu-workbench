@@ -1,5 +1,5 @@
 window.CODEX_SKILL_MANIFEST = {
-  "generatedAt": "2026-12-25T06:55:26.920Z",
+  "generatedAt": "2026-12-28T01:31:02.041Z",
   "sourceRoot": "~/.codex/skills",
   "installCount": 130,
   "uniqueCount": 126,
