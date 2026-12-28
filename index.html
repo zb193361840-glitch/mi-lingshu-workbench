@@ -2422,27 +2422,34 @@
     }
 
     .jira-card-name {
-      display: grid;
-      gap: 4px;
+      display: -webkit-box;
+      overflow: hidden;
       min-width: 0;
+      line-height: 1.45;
+      white-space: normal;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
     }
 
     .jira-card-name strong {
-      overflow: hidden;
       color: var(--text);
       font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
       font-size: 14px;
-      line-height: 1.45;
-      white-space: normal;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+      font-weight: 700;
+      line-height: inherit;
     }
 
-    .jira-card-name span {
+    .jira-card-name .jira-card-key {
+      margin-right: 6px;
       color: var(--muted);
       font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
-      font-size: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     .jira-card-side {
@@ -2637,6 +2644,7 @@
 
     .jira-workspace {
       overflow: auto;
+      scrollbar-gutter: stable;
       background: var(--page);
     }
 
@@ -24308,8 +24316,7 @@ canvas{width:100%;display:block}
           <button class="jira-card-summary" type="button" data-toggle-jira-detail="${escapeHtml(key)}" aria-expanded="${String(open)}" aria-controls="jira-detail-${escapeHtml(key)}">
             <div class="jira-card-main">
               <div class="jira-card-name">
-                <strong>${escapeHtml(issue?.summary || "未命名 Jira")}</strong>
-                <span>${escapeHtml(key)}</span>
+                <span class="jira-card-key">${escapeHtml(key)}</span> <strong>${escapeHtml(issue?.summary || "未命名 Jira")}</strong>
               </div>
             </div>
             <div class="jira-card-side">
@@ -30590,6 +30597,9 @@ ${toolSource}
       $("#jiraResults").addEventListener("click", async (event) => {
         const toggle = event.target.closest("[data-toggle-jira-detail]");
         if (toggle) {
+          const selection = window.getSelection();
+          const selectionInsideSummary = selection?.anchorNode && toggle.contains(selection.anchorNode);
+          if (selectionInsideSummary && !selection.isCollapsed) return;
           toggleJiraDetail(toggle.dataset.toggleJiraDetail);
           return;
         }
