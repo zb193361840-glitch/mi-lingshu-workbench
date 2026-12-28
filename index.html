@@ -199,14 +199,16 @@
         const root = document?.documentElement;
         if (!root) return;
         root.classList.add("lingshu-unified-tool");
-        root.dataset.lingshuTool = toolName;
+        if (root.dataset.lingshuTool !== toolName) root.dataset.lingshuTool = toolName;
         let style = document.getElementById("lingshu-unified-tool-style");
         if (!style) {
           style = document.createElement("style");
           style.id = "lingshu-unified-tool-style";
           document.head?.appendChild(style);
         }
-        style.textContent = window.__LINGSHU_UNIFIED_TOOL_CSS;
+        if (style.textContent !== window.__LINGSHU_UNIFIED_TOOL_CSS) {
+          style.textContent = window.__LINGSHU_UNIFIED_TOOL_CSS;
+        }
       };
     })();
   </script>
@@ -13292,7 +13294,7 @@ canvas{width:100%;display:block}
   }
   *{box-sizing:border-box}
   [hidden]{display:none!important}
-  html,body{height:100%;margin:0}
+  html,body{height:100%;margin:0;overflow:hidden}
   body{
     background:var(--bg);color:var(--text);font-family:var(--sans);
     display:flex;flex-direction:column;overflow:hidden;
@@ -13304,7 +13306,10 @@ canvas{width:100%;display:block}
     background:var(--panel);
     border-bottom:1px solid var(--line);
   }
-  .row1{display:flex;align-items:center;gap:8px;padding:7px 12px;flex-wrap:wrap}
+  .row1{
+    display:flex;align-items:center;gap:8px;height:53px;min-height:53px;max-height:53px;
+    padding:7px 12px;flex-wrap:nowrap;
+  }
 
   .btn{
     display:inline-flex;align-items:center;gap:5px;height:var(--control-height);padding:0 10px;border-radius:8px;
@@ -13470,6 +13475,11 @@ canvas{width:100%;display:block}
   .ck{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
   .ck input{accent-color:var(--teal);width:13px;height:13px;cursor:pointer}
   .ctlgroup .chip{flex:0 0 auto}
+  .ctlgroup{
+    display:grid;grid-template-columns:72px minmax(120px,190px) 64px 108px 72px 72px;
+    align-items:center;gap:8px;flex:1 1 auto;min-width:0;
+  }
+  .ctlgroup>.pickwrap{min-width:0;width:100%}
   #adbCtl > .btn,
   #adbCtl > .pickwrap > .device-pick,
   #adbCtl > .pickwrap > .btn,
@@ -13485,8 +13495,9 @@ canvas{width:100%;display:block}
   .chip.live{color:var(--teal);border-color:var(--teal);background:var(--teal-dim)}
   #stateChip,#adbChip{
     height:var(--control-height);min-height:var(--control-height);max-height:var(--control-height);
+    width:100%;min-width:0;max-width:none;justify-content:center;
   }
-  #stateChip{min-width:88px;justify-content:center}
+  .chip i{flex:0 0 6px}
   .chip-text{
     min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
@@ -13516,7 +13527,7 @@ canvas{width:100%;display:block}
 
   .log{
     flex:1 1 auto;min-height:0;overflow-y:auto;padding:8px 0 14px;
-    font-family:var(--mono);font-size:12.2px;line-height:1.62;
+    font-family:var(--mono);font-size:12.2px;line-height:1.62;scrollbar-gutter:stable;
     scroll-behavior:auto;
   }
   .log.nots .ts{display:none}
@@ -13535,16 +13546,47 @@ canvas{width:100%;display:block}
   body[data-tool-mode="adb"] .log-only,
   body[data-tool-mode="log"] .serial-only,
   body[data-tool-mode="log"] .adb-only{display:none!important}
-  .ctlgroup{display:flex;align-items:center;gap:8px;min-width:0}
-  #serialCtl{
-    display:grid;grid-template-columns:72px 132px 64px minmax(88px,108px) 68px 72px;
-    align-items:center;gap:8px;flex:1 1 auto;
+  #serialTools{display:none!important}
+  #serialPickBtn,#adbPickBtn{width:100%;min-width:0;max-width:none;padding:0 6px}
+  #baudBtn,#adbBox{width:100%;min-width:0;max-width:none}
+  #toggleBtn,#adbToggleBtn{width:100%;min-width:0;max-width:none;padding:0 6px}
+  #ubootBtn,#serialLogMenuBtn,#adbToolsBtn,#adbRemoteBtn{
+    width:100%;min-width:0;max-width:none;padding:0 6px;
   }
-  #serialCtl>.pickwrap:not(.device-wrap){justify-self:end}
-  #serialPickBtn{width:72px;min-width:72px;max-width:72px;padding:0 6px}
-  #toggleBtn{width:64px;min-width:64px;max-width:64px;padding:0 6px}
-  #ubootBtn{width:68px;min-width:68px;max-width:68px;padding:0 6px}
-  #serialLogMenuBtn{width:72px;min-width:72px;max-width:72px;padding:0 6px}
+
+  body[data-tool-mode="serial"] #serialCtl,
+  body[data-tool-mode="adb"] #adbCtl{
+    animation:device-mode-enter 180ms cubic-bezier(.2,.75,.25,1);
+  }
+  @keyframes device-mode-enter{
+    from{opacity:.78}
+    to{opacity:1}
+  }
+  body[data-tool-mode="serial"] #paneSerial,
+  body[data-tool-mode="serial"] #sbSerial,
+  body[data-tool-mode="adb"] #paneAdb,
+  body[data-tool-mode="adb"] #sbAdb{
+    animation:device-mode-content-enter 180ms cubic-bezier(.2,.75,.25,1);
+  }
+  @keyframes device-mode-content-enter{
+    from{opacity:.88}
+    to{opacity:1}
+  }
+  @media(max-width:620px){
+    .row1{height:auto;min-height:134px;max-height:none;align-items:flex-start}
+    .ctlgroup{
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      grid-template-rows:repeat(3,var(--control-height));
+    }
+  }
+  @media(prefers-reduced-motion:reduce){
+    body[data-tool-mode="serial"] #serialCtl,
+    body[data-tool-mode="serial"] #paneSerial,
+    body[data-tool-mode="serial"] #sbSerial,
+    body[data-tool-mode="adb"] #adbCtl,
+    body[data-tool-mode="adb"] #paneAdb,
+    body[data-tool-mode="adb"] #sbAdb{animation:none}
+  }
 
   .hint{
     position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;
@@ -13619,16 +13661,6 @@ canvas{width:100%;display:block}
   }
 
   @media (max-width:820px){
-    .row1{gap:8px;padding:9px 12px}
-    .pick{max-width:none;flex:1 1 100%;order:5}
-    .device-wrap{flex:1 1 100%;order:4}
-    .device-pick{width:100%!important;min-width:0!important;max-width:none}
-    #serialCtl{grid-template-columns:72px minmax(100px,1fr) 64px minmax(88px,108px) 68px 72px}
-    #serialCtl .device-wrap{width:100%;min-width:0;order:0}
-    #serialCtl>.pickwrap:not(.device-wrap){grid-column:auto;justify-self:end}
-    #baudBtn{width:100%!important;min-width:0!important;max-width:none!important}
-    #serialTools{width:100%;margin-left:0;justify-content:flex-start}
-    #adbCtl{order:0}
     .row2{padding:0 12px 9px;gap:10px}
     .sendbar{padding:8px 12px 10px}
     #cmd{min-height:var(--control-height)}
@@ -13636,9 +13668,6 @@ canvas{width:100%;display:block}
     .ln{padding:0 12px;gap:8px}
   }
   @media (max-width:520px){
-    #serialCtl{grid-template-columns:72px minmax(100px,1fr) 64px auto 68px 72px}
-    #serialCtl>.pickwrap:not(.device-wrap){grid-column:1 / -1;justify-self:stretch}
-    #serialCtl>.pickwrap:not(.device-wrap)>.btn{width:100%}
     #adbPrompt{max-width:min(140px,35vw)}
   }
 
@@ -13685,7 +13714,7 @@ canvas{width:100%;display:block}
 
     <label class="ck" hidden=""><input type="checkbox" id="dtr" checked="">DTR</label>
     <label class="ck" hidden=""><input type="checkbox" id="rts" checked="">RTS</label>
-    <span class="chip" id="stateChip"><i style="width:6px;height:6px;border-radius:50%;background:var(--faint)"></i>未连接</span>
+    <span class="chip" id="stateChip" title="未连接" aria-live="polite"><i style="width:6px;height:6px;border-radius:50%;background:var(--faint)"></i><span class="chip-text">未连接</span></span>
     <button class="btn danger" id="ubootBtn" disabled="" title="重启设备，并持续发送回车直到进入 U-Boot">U-Boot</button>
     <div class="pickwrap">
         <button class="btn" id="serialLogMenuBtn" aria-expanded="false" title="日志">日志 ▾</button>
@@ -13718,7 +13747,7 @@ canvas{width:100%;display:block}
       </div>
       <select id="adbBridgeSerial" hidden=""></select>
       <button class="btn primary" id="adbToggleBtn" data-inspector-id="html:c799c3e7:46">连接</button>
-      <span class="chip" id="adbChip"><i style="width:6px;height:6px;border-radius:50%;background:var(--faint)"></i>未连接</span>
+      <span class="chip" id="adbChip" title="未连接" aria-live="polite"><i style="width:6px;height:6px;border-radius:50%;background:var(--faint)"></i><span class="chip-text">未连接</span></span>
       <div class="pickwrap tools-wrap">
         <button class="btn" id="adbToolsBtn" aria-expanded="false" title="解锁、WiFi、设备输入、持续抓 Log、抓 Trace、录屏与日志工具">工具 ▾</button>
         <div class="menu adb-tool-menu" id="adbToolsMenu" hidden="">
@@ -14115,6 +14144,7 @@ canvas{width:100%;display:block}
   /* ---------------- 连接 ---------------- */
   function setState(state, text) {
     var chip = $('stateChip');
+    chip.title = String(text || '');
     chip.innerHTML = '<i style="width:6px;height:6px;border-radius:50%;background:' +
       (state === 'open' ? 'var(--teal)' : state === 'busy' ? 'var(--amber)' : 'var(--faint)') + '"></i>' +
       '<span class="chip-text">' + text + '</span>';
@@ -14710,7 +14740,8 @@ canvas{width:100%;display:block}
   /* ==================== ADB 页 ==================== */
   var A = {
     dev: null, epIn: 0, epOut: 0, iface: 0,
-    conn: false, busy: false, authTry: 0, ready: false, running: false, active: 0,
+    conn: false, busy: false, connecting: false, connectingText: '', uiState: 'idle',
+    authTry: 0, ready: false, running: false, active: 0,
     shellMode: false, shellName: 'device', shellPwd: '/', unlockPending: false, taskBusy: false, usbCommandResolve: null,
     lastCommandOutput: '', lastCommandPermissionDenied: false, rootRecoveryBusy: false,
     captures: {
@@ -14812,15 +14843,39 @@ canvas{width:100%;display:block}
   function updateAdbHint() {
     adbHint.hidden = adbLogEl.childElementCount > 0;
     if (adbHint.hidden) return;
-    if (typeof BR === 'undefined' || !BR.ok) {
-      adbHint.textContent = '本地 adb 桥未响应，请运行 python3 adb_bridge.py';
+    if (A.uiState === 'busy') {
+      adbHint.textContent = A.connectingText || $('adbChip').title || '正在处理设备连接…';
+    } else if (A.uiState === 'open' && A.conn && A.ready) {
+      adbHint.textContent = '设备已连接，输入命令后按 Enter 执行';
+    } else if (typeof BR === 'undefined' || !BR.ok) {
+      adbHint.textContent = A.lastError || '本地 adb 桥未响应，请运行 python3 adb_bridge.py';
     } else if (!BR.devices.length) {
       adbHint.textContent = '本地 adb 桥已运行，暂未发现 adb 设备';
-    } else if (A.conn && A.ready) {
-      adbHint.textContent = '设备已连接，输入命令后按 Enter 执行';
     } else {
       adbHint.textContent = '已发现 adb 设备，点「连接」开始使用';
     }
+  }
+
+  function beginAdbConnecting(automatic) {
+    A.connecting = true;
+    A.connectingText = automatic ? '正在自动连接 adb 设备…' : '正在连接 adb 设备…';
+    adbSetState('busy', A.connectingText);
+  }
+
+  function finishAdbConnecting(state, text) {
+    A.connecting = false;
+    A.connectingText = '';
+    adbSetState(state, text);
+  }
+
+  function failAdbConnection(message, automatic) {
+    A.lastError = String(message || 'ADB 连接失败');
+    A.conn = false;
+    A.ready = false;
+    finishAdbConnecting('idle', '连接失败');
+    adbSys(A.lastError);
+    if (!automatic) toast(A.lastError);
+    return false;
   }
 
 
@@ -14839,9 +14894,13 @@ canvas{width:100%;display:block}
   /* ---------- 连接 / 断开 ---------- */
   var lastAdbChipSig = "";
   function adbSetState(state, text) {
+    A.uiState = state;
     var chip = $('adbChip');
+    chip.title = String(text || '');
     var sig = state + "|" + text;
-    if (lastAdbChipSig !== sig) {
+    var chipText = chip.querySelector('.chip-text');
+    var renderedText = chipText ? chipText.textContent : '';
+    if (lastAdbChipSig !== sig || renderedText !== String(text || '')) {
       lastAdbChipSig = sig;
       chip.innerHTML = '<i style="width:6px;height:6px;border-radius:50%;background:' +
         (state === 'open' ? 'var(--teal)' : state === 'busy' ? 'var(--amber)' : 'var(--faint)') + '"></i>' +
@@ -14851,6 +14910,7 @@ canvas{width:100%;display:block}
     $('adbBox').classList.toggle('live', state === 'open');
     $('adbToggleBtn').textContent = state === 'open' ? '断开' : state === 'busy' ? '…' : '连接';
     $('adbToggleBtn').className = 'btn ' + (state === 'open' ? 'danger' : 'primary');
+    updateAdbHint();
     var canRun = state === 'open' || (typeof BR !== 'undefined' && BR.ok);
     $('adbSendBtn').disabled = !canRun || A.running;
     $('adbStopBtn').disabled = !A.running;
@@ -16074,6 +16134,8 @@ canvas{width:100%;display:block}
 
 
   async function adbDisconnect() {
+    A.connecting = false;
+    A.connectingText = '';
     adbSetState('busy', '断开中…');
     var closeShell = A.shellMode && A.mode === 'bridge' && BR.serial;
     var shellSerial = BR.serial || '';
@@ -16566,6 +16628,8 @@ canvas{width:100%;display:block}
     A.conn = false;
     A.ready = false;
     A.busy = false;
+    A.connecting = false;
+    A.connectingText = '';
     if (BR.ctrl) { try { BR.ctrl.abort(); } catch (e) {} }
     adbSetRunning(false);
     setAdbShellMode(false);
@@ -16575,6 +16639,10 @@ canvas{width:100%;display:block}
 
   async function checkAdbDevicePresence(showToast) {
     if (showToast) adbAutoConnectPaused = false;
+    if (A.connecting) {
+      if (showToast) toast('正在连接 adb 设备…');
+      return BR.devices.length;
+    }
     if (adbPresenceCheckPending) {
       if (showToast) toast('正在扫描 adb 设备…');
       return BR.devices.length;
@@ -16624,7 +16692,7 @@ canvas{width:100%;display:block}
       selected && selected.state === 'device';
     if (canAutoConnect && (!wasConnected || !previousAlive || selectionChanged)) {
       await bridgeConnect(true, true);
-    } else if (!A.conn) {
+    } else if (!A.conn && !A.connecting && A.uiState !== 'idle') {
       adbSetState('idle', '未连接');
     }
     if (showToast) toast(BR.devices.length ? 'adb 看到 ' + BR.devices.length + ' 台设备' : 'adb 没看到设备');
@@ -16633,12 +16701,14 @@ canvas{width:100%;display:block}
 
   if (!isLogOnlyRuntime) {
     setInterval(function () {
-      if (A.mode !== 'bridge' || A.unlockPending || A.rootRecoveryBusy || document.hidden) return;
+      if (A.mode !== 'bridge' || document.body.dataset.toolMode !== 'adb' ||
+          A.unlockPending || A.rootRecoveryBusy || document.hidden) return;
       checkAdbDevicePresence(false);
     }, 3000);
 
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && A.mode === 'bridge' && !A.unlockPending) {
+      if (!document.hidden && A.mode === 'bridge' && document.body.dataset.toolMode === 'adb' &&
+          !A.unlockPending) {
         checkAdbDevicePresence(false);
       }
     });
@@ -16704,7 +16774,14 @@ canvas{width:100%;display:block}
     $('adbPickBtn').title = '重新扫描本机 adb 设备并自动连接';
     if (isBr) {
       renderBridgeDevices();
-      adbSetState('idle', '未连接');
+      if (A.conn && A.ready) {
+        var device = currentBridgeDevice();
+        adbSetState('open', '桥接 · ' + ((device && (device.model || device.serial)) || 'ADB'));
+      } else if (A.connecting) {
+        adbSetState('busy', A.connectingText || '连接中…');
+      } else {
+        adbSetState('idle', '未连接');
+      }
     } else if (A.dev) {
       $('adbBridgeSerial').hidden = true;
       adoptDev(A.dev);
@@ -16718,18 +16795,26 @@ canvas{width:100%;display:block}
   }
 
   async function refreshSource() {
-    var ok = await bridgePing(true);
-    setSrc('bridge');
-    if (!ok) {
-      adbSys('没找到本地 adb 桥：在 HTML 同目录运行 python3 adb_bridge.py，然后点「刷新设备」');
-      toast('没找到本地桥：先把 adb_bridge.py 跑起来');
-      return;
+    A.mode = 'bridge';
+    if (!A.conn || !A.ready) beginAdbConnecting(true);
+    try {
+      var ok = await bridgePing(true);
+      setSrc('bridge');
+      if (!ok) {
+        return failAdbConnection('没找到本地 adb 桥：在 HTML 同目录运行 python3 adb_bridge.py，然后点「刷新设备」', false);
+      }
+      return await bridgeConnect(true, true);
+    } catch (error) {
+      return failAdbConnection('本地 adb 连接失败：' + ((error && error.message) || error), false);
     }
-    await bridgeConnect(true, true);
   }
 
   async function bridgeConnect(skipRefresh, automatic) {
-    if (A.conn && A.ready) return true;
+    if (A.conn && A.ready) {
+      var device = currentBridgeDevice();
+      finishAdbConnecting('open', '桥接 · ' + ((device && (device.model || device.serial)) || 'ADB'));
+      return true;
+    }
     if (adbConnectPromise) return adbConnectPromise;
     adbConnectPromise = bridgeConnectNow(skipRefresh, automatic);
     try {
@@ -16742,35 +16827,30 @@ canvas{width:100%;display:block}
   }
 
   async function bridgeConnectNow(skipRefresh, automatic) {
-    var ok = skipRefresh ? BR.ok : await bridgePing(true);
-    if (!ok) {
-      A.lastError = '没找到本地桥：先运行 adb_bridge.py';
-      adbSys(A.lastError);
-      if (!automatic) toast(A.lastError);
-      return false;
+    beginAdbConnecting(automatic);
+    try {
+      var ok = skipRefresh ? BR.ok : await bridgePing(true);
+      if (!ok) {
+        return failAdbConnection('没找到本地桥：先运行 adb_bridge.py', automatic);
+      }
+      if (!BR.devices.length) {
+        return failAdbConnection('adb 没看到设备：查数据线、USB 调试开关', automatic);
+      }
+      var d = currentBridgeDevice() || BR.devices[0];
+      if (d.state !== 'device') {
+        return failAdbConnection('设备当前是 ' + d.state + ' 状态' + (d.state === 'unauthorized' ? '，在设备上点「允许 USB 调试」' : '') + '，处理好再连', automatic);
+      }
+      A.lastError = '';
+      BR.serial = d.serial;
+      saveAdbBridgeSerial(BR.serial);
+      A.conn = true; A.ready = true;
+      adbSetRunning(false);
+      finishAdbConnecting('open', '桥接 · ' + (d.model || d.serial));
+      adbSys((automatic ? '自动连接 ' : '经本地 adb 连上 ') + (d.model || '') + ' · ' + d.serial);
+      return true;
+    } catch (error) {
+      return failAdbConnection('ADB 连接失败：' + ((error && error.message) || error), automatic);
     }
-    if (!BR.devices.length) {
-      A.lastError = 'adb 没看到设备：查数据线、USB 调试开关';
-      adbSys(A.lastError);
-      if (!automatic) toast(A.lastError);
-      return false;
-    }
-    var d = currentBridgeDevice() || BR.devices[0];
-    if (d.state !== 'device') {
-      A.lastError = '设备当前是 ' + d.state + ' 状态' + (d.state === 'unauthorized' ? '，在设备上点「允许 USB 调试」' : '') + '，处理好再连';
-      adbSys(A.lastError);
-      if (!automatic) toast(A.lastError);
-      return false;
-    }
-    A.lastError = '';
-    BR.serial = d.serial;
-    saveAdbBridgeSerial(BR.serial);
-    A.conn = true; A.ready = true;
-    adbSetRunning(false);
-    adbSetState('open', '桥接 · ' + (d.model || d.serial));
-    adbSys((automatic ? '自动连接 ' : '经本地 adb 连上 ') + (d.model || '') + ' · ' + d.serial);
-    $('adbCmd').focus();
-    return true;
   }
 
   async function bridgeShellRun(cmd, commandDisplay, options) {
@@ -19491,10 +19571,15 @@ canvas{width:100%;display:block}
       }).catch(function (error) { toast('日志阅读器加载失败：' + error.message); });
     } else if (isAdb) {
       if (!adbLogEl.childElementCount) adbHint.hidden = false;
-      if (!A.conn) refreshSource();
-      $('adbCmd').focus();
-    } else {
-      $('cmd').focus();
+      if (A.mode === 'bridge') {
+        if (A.conn && A.ready) {
+          var device = currentBridgeDevice();
+          adbSetState('open', '桥接 · ' + ((device && (device.model || device.serial)) || 'ADB'));
+        }
+        checkAdbDevicePresence(false);
+      } else if (!A.conn) {
+        refreshSource();
+      }
     }
   }
   window.setDeviceToolMode = setDeviceToolMode;
@@ -19571,7 +19656,7 @@ canvas{width:100%;display:block}
     connect: async function () {
       adbAutoConnectPaused = false;
       if (A.mode !== 'bridge') await refreshSource();
-      else if (!A.conn || !A.ready) await bridgeConnect(false, false);
+      else await bridgeConnect(false, false);
       return deviceContextSnapshot();
     },
     screenshot: captureAdbScreenshot,
@@ -33052,13 +33137,14 @@ ${toolSource}
             throw new Error("U-Boot 按钮没有紧邻状态标签右侧");
           }
           const buttonRect = button.getBoundingClientRect();
-          if (buttonRect.width < 64 || buttonRect.width > 72) {
+          const narrowToolbar = toolWindow.innerWidth <= 620;
+          if (!narrowToolbar && (buttonRect.width < 64 || buttonRect.width > 72)) {
             throw new Error(`U-Boot 按钮宽度不符合紧凑布局：${buttonRect.width}px`);
           }
-          const fixedControls = [
+          const fixedControls = narrowToolbar ? [] : [
             [toolDocument?.getElementById("serialPickBtn"), 72],
             [toolDocument?.getElementById("toggleBtn"), 64],
-            [button, 68],
+            [button, 72],
             [logMenuButton, 72]
           ];
           for (const [control, expectedWidth] of fixedControls) {
@@ -33538,6 +33624,156 @@ ${toolSource}
         }
       });
 
+      test("T62", "串口与 ADB 状态栏共用六列且切换保持同一运行时", async () => {
+        const api = selfTestApi();
+        const previous = api.activePage();
+        let serialChip = null;
+        let adbChip = null;
+        let serialChipOriginal = null;
+        let adbChipOriginal = null;
+        let originalFrameWidth = null;
+        const waitForMode = async (mode) => {
+          const deadline = Date.now() + 3000;
+          while (Date.now() < deadline) {
+            const frame = document.getElementById("deviceToolFrame");
+            if (frame?.contentDocument?.body?.dataset.toolMode === mode &&
+                typeof frame.contentWindow?.setDeviceToolMode === "function") {
+              return { frame, toolWindow: frame.contentWindow, toolDocument: frame.contentDocument };
+            }
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          throw new Error(`${mode} 设备运行时未就绪`);
+        };
+        const rectTuple = (element) => {
+          const rect = element.getBoundingClientRect();
+          return [rect.x, rect.y, rect.width, rect.height].map((value) => Math.round(value * 10) / 10);
+        };
+        try {
+          api.switchPage(api.PageKind.Serial, { persist: false, force: true });
+          api.showPortPane("serial", { persist: false });
+          const serialRuntime = await waitForMode("serial");
+          const { frame, toolWindow, toolDocument } = serialRuntime;
+          originalFrameWidth = frame.style.width;
+          frame.style.width = "1200px";
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          const frameSource = frame.srcdoc;
+          const serialControl = toolDocument.getElementById("serialCtl");
+          const adbControl = toolDocument.getElementById("adbCtl");
+          serialChip = toolDocument.getElementById("stateChip");
+          adbChip = toolDocument.getElementById("adbChip");
+          serialChipOriginal = { html: serialChip.innerHTML, title: serialChip.title };
+          adbChipOriginal = { html: adbChip.innerHTML, title: adbChip.title };
+          serialChip.innerHTML = '<i></i><span class="chip-text">已连接 · 115200 bps · 设备</span>';
+          serialChip.title = "已连接 · 115200 bps · 设备";
+          const serialPairs = [
+            ["serialPickBtn", "adbPickBtn"],
+            ["baudBtn", "adbBox"],
+            ["toggleBtn", "adbToggleBtn"],
+            ["stateChip", "adbChip"],
+            ["ubootBtn", "adbToolsBtn"],
+            ["serialLogMenuBtn", "adbRemoteBtn"]
+          ];
+          const serialRects = serialPairs.map(([serialId]) =>
+            rectTuple(toolDocument.getElementById(serialId)));
+          const serialGrid = toolWindow.getComputedStyle(serialControl).gridTemplateColumns;
+          const expectedGrid = "72px 190px 64px 108px 72px 72px";
+          if (serialGrid !== expectedGrid) throw new Error(`串口状态栏网格异常：${serialGrid}`);
+
+          toolDocument.activeElement?.blur?.();
+          api.showPortPane("adb", { persist: false });
+          const transitionRunning = !toolWindow.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+            adbControl.getAnimations().some((animation) => animation.effect.getTiming().duration === 180);
+          const adbRuntime = await waitForMode("adb");
+          if (!transitionRunning) throw new Error("ADB 顶栏缺少平滑切换过渡");
+          if (toolWindow.getComputedStyle(adbControl).transform !== "none" ||
+              toolWindow.getComputedStyle(toolDocument.getElementById("paneAdb")).transform !== "none" ||
+              toolWindow.getComputedStyle(toolDocument.getElementById("sbAdb")).transform !== "none") {
+            throw new Error("设备页切换动画仍在产生位移");
+          }
+          if (toolDocument.activeElement?.id === "adbCmd") {
+            throw new Error("切换设备页时自动聚焦了 ADB 命令输入框");
+          }
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          if (adbRuntime.frame !== frame || adbRuntime.frame.contentWindow !== toolWindow ||
+              adbRuntime.frame.srcdoc !== frameSource) {
+            throw new Error("切换串口与 ADB 时重建了设备运行时");
+          }
+          const adbGrid = toolWindow.getComputedStyle(adbControl).gridTemplateColumns;
+          if (adbGrid !== expectedGrid) throw new Error(`ADB 状态栏网格异常：${adbGrid}`);
+          const adbRects = serialPairs.map(([, adbId]) =>
+            rectTuple(toolDocument.getElementById(adbId)));
+          serialRects.forEach((serialRect, index) => {
+            serialRect.forEach((value, coordinate) => {
+              if (Math.abs(value - adbRects[index][coordinate]) > 1) {
+                throw new Error(`状态栏第 ${index + 1} 列切换后发生位置变化`);
+              }
+            });
+          });
+          adbChip.innerHTML = '<i></i><span class="chip-text">桥接 · MiTV_MZTU3 · 很长的设备状态</span>';
+          adbChip.title = "桥接 · MiTV_MZTU3 · 很长的设备状态";
+          const statusRect = adbChip.getBoundingClientRect();
+          if (Math.round(statusRect.width) !== 108 || Math.round(statusRect.height) !== 34) {
+            throw new Error(`长状态撑宽了标签：${statusRect.width}×${statusRect.height}`);
+          }
+          if (toolDocument.documentElement.scrollWidth > toolDocument.documentElement.clientWidth) {
+            throw new Error("统一状态栏后出现横向溢出");
+          }
+          await toolWindow.__lingshuAdbControlApi.connect();
+          if (adbChip.textContent.includes("很长的设备状态")) {
+            throw new Error("连接状态更新没有替换旧的状态栏 DOM");
+          }
+          api.showPortPane("serial", { persist: false });
+          await waitForMode("serial");
+          if (frame.contentWindow !== toolWindow) throw new Error("返回串口时重建了设备运行时");
+          try {
+            for (const width of [778, 520]) {
+              frame.style.width = `${width}px`;
+              await new Promise((resolve) => setTimeout(resolve, 200));
+              const narrowSerialRects = serialPairs.map(([serialId]) =>
+                rectTuple(toolDocument.getElementById(serialId)));
+              api.showPortPane("adb", { persist: false });
+              await waitForMode("adb");
+              await new Promise((resolve) => setTimeout(resolve, 200));
+              const narrowAdbRects = serialPairs.map(([, adbId]) =>
+                rectTuple(toolDocument.getElementById(adbId)));
+              narrowSerialRects.forEach((serialRect, index) => {
+                serialRect.forEach((value, coordinate) => {
+                  if (Math.abs(value - narrowAdbRects[index][coordinate]) > 1) {
+                    throw new Error(`${width}px 宽度下状态栏第 ${index + 1} 列发生错位`);
+                  }
+                });
+              });
+              if (toolDocument.documentElement.scrollWidth > toolDocument.documentElement.clientWidth) {
+                throw new Error(`${width}px 宽度下状态栏出现横向溢出`);
+              }
+              api.showPortPane("serial", { persist: false });
+              await waitForMode("serial");
+            }
+          } finally {
+            frame.style.width = originalFrameWidth;
+          }
+          return "桌面与窄屏坐标一致，长状态不撑宽，切换有 180ms 过渡且复用同一 iframe";
+        } finally {
+          if (serialChip && serialChipOriginal) {
+            serialChip.innerHTML = serialChipOriginal.html;
+            serialChip.title = serialChipOriginal.title;
+          }
+          if (adbChip && adbChipOriginal) {
+            const controlApi = document.getElementById("deviceToolFrame")?.contentWindow?.__lingshuAdbControlApi;
+            const snapshot = controlApi?.snapshot?.();
+            if (snapshot?.connected) {
+              await controlApi.connect();
+            } else {
+              adbChip.innerHTML = adbChipOriginal.html;
+              adbChip.title = adbChipOriginal.title;
+            }
+          }
+          const currentFrame = document.getElementById("deviceToolFrame");
+          if (currentFrame && originalFrameWidth !== null) currentFrame.style.width = originalFrameWidth;
+          api.switchPage(previous, { persist: false, force: true });
+        }
+      });
+
       /* ---------- 执行器 ---------- */
 
       async function doubaoSelfTest(options) {
@@ -33545,8 +33781,10 @@ ${toolSource}
         const api = selfTestApi();
         await cleanupSelfTestConversations(api).catch(() => []);
         const rows = [];
+        const selectedIds = Array.isArray(opts.ids) && opts.ids.length ? new Set(opts.ids) : null;
         try {
           for (const t of T) {
+            if (selectedIds && !selectedIds.has(t.id)) continue;
             try {
               const detail = await t.fn();
               rows.push({ id: t.id, name: t.name, pass: true, detail: detail || "" });
@@ -33586,11 +33824,13 @@ ${toolSource}
 
       if (/[?&]doubao-test=1(?:&|$)/.test(location.search)) {
         window.doubaoSelfTest = doubaoSelfTest;
-        const run = () => doubaoSelfTest();
-        if (document.readyState === "loading") {
-          window.addEventListener("DOMContentLoaded", () => setTimeout(run, 400), { once: true });
-        } else {
-          setTimeout(run, 400);
+        if (!/[?&]doubao-manual=1(?:&|$)/.test(location.search)) {
+          const run = () => doubaoSelfTest();
+          if (document.readyState === "loading") {
+            window.addEventListener("DOMContentLoaded", () => setTimeout(run, 400), { once: true });
+          } else {
+            setTimeout(run, 400);
+          }
         }
       }
     })();
