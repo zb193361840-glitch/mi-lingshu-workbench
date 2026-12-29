@@ -21,3 +21,7 @@ traces/
 *.mp4
 *.webp
 *.png
+/knowledge-page.html
+/knowledge-d3.js
+/knowledge-words.js
+/.agents/apply-knowledge-security.py
