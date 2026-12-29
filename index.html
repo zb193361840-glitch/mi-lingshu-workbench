@@ -33481,7 +33481,6 @@ ${toolSource}
           "### ADB 调试台",
           "### 代码阅读器",
           "### 串口终端",
-          "### 电视刷机",
           "### 日志阅读器",
           "### Jira 看板",
           "### 技能库",
@@ -33493,13 +33492,12 @@ ${toolSource}
         const emptyText = api.workbenchContextText({
           capturedAt: "2026-12-13T00:00:00.000Z",
           activeView: "chat",
-          flash: { packageStatus: "尚未下载并校验", usbStatus: "", burning: false },
           serial: { toolLoaded: false, mode: "bridge", statusBar: "" },
           logs: { loaded: false, chars: 0 },
           jira: { cached: 0 },
           skills: { count: 0, installs: 0 }
         });
-        for (const marker of ["### 串口终端", "### 电视刷机", "### 日志阅读器", "### Jira 看板", "### 技能库"]) {
+        for (const marker of ["### 串口终端", "### 日志阅读器", "### Jira 看板", "### 技能库"]) {
           if (emptyText.includes(marker)) throw new Error(`空状态仍注入了 ${marker}`);
         }
         return `${parts.length} 段 / ${original.length} 字符，空状态已剔除`;
